@@ -24,6 +24,7 @@ Changes in Vink arrive in Home Assistant right away through a live connection. I
 - Vink 0.3 or newer
 - An API key for it, created in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### With the Marketplace
@@ -40,6 +41,7 @@ Or without the button:
 
 Copy `custom_components/vink` into the folder `custom_components` of your Home Assistant configuration, and restart Home Assistant.
 
+<!-- ha-marketplace:exclude-end -->
 ## Setup
 
 Go to **Settings > Devices & services > Add integration**, and select **Vink**.
