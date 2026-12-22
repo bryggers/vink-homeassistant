@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Home Assistant and HACS change their rules without a commit here
+    # Home Assistant and the Marketplace change their rules without a commit here
     - cron: "17 5 * * 1"
   workflow_dispatch:
 
@@ -73,9 +73,9 @@ jobs:
       - name: Validate integration
         uses: home-assistant/actions/hassfest@master
 
-  hacs:
-    name: HACS
-    # HACS can only validate public repositories
+  marketplace:
+    name: Marketplace
+    # The Marketplace took over the rules of HACS, and its action, which needs a public repository
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
