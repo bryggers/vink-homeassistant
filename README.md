@@ -4,7 +4,7 @@
 
 <h1 align="center">Vink for Home Assistant</h1>
 
-Vink is a self-hosted app that brings alarms to your phone, shows what is wrong right now, silences alarms, and keeps a history. This integration connects it with Home Assistant in both directions.
+[Vink](https://github.com/bryggers/vink) is a self-hosted app that brings alarms to your phone, shows what is wrong right now, silences alarms, and keeps a history. This integration connects it with Home Assistant in both directions.
 
 [Deutsche Kurzfassung](#deutsch)
 
@@ -21,16 +21,20 @@ Changes in Vink arrive in Home Assistant right away through a live connection. I
 ## Requirements
 
 - Home Assistant 2026.12 or newer
-- A Vink server that offers `/api/v1/`
-- An API key for it with the scope `haushalt`, created in Vink under **Einstellungen › Schlüssel** (settings, keys)
+- Vink 0.3 or newer
+- An API key for it, created in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
 ## Installation
 
-### With HACS
+### With the Marketplace
 
-1. Open **HACS**, open the menu (⋮) in the top right, and select **Custom repositories**.
-2. Add `https://github.com/bryggers/vink-homeassistant` with the category **Integration**.
-3. Download **Vink** and restart Home Assistant.
+[![Open this integration in the Marketplace of your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=vink-homeassistant&category=integration)
+
+Or without the button:
+
+1. Go to **Settings > Marketplace** and select **Add from link**.
+2. Enter `https://github.com/bryggers/vink-homeassistant` and select **Add**. The Marketplace asks you to connect GitHub first if you haven't done that yet.
+3. Open **Vink** in the list and install it.
 
 ### By hand
 
@@ -210,7 +214,7 @@ actions:
 ## Troubleshooting
 
 - **"There is no Vink at this address"**: Something else answers there, or the server is too old and has no `/api/v1/` yet.
-- **"This API key may do too little"**: Create a key with the scope `haushalt` in Vink. The scopes `lesen` and `melden` are not enough.
+- **"This API key may do too little"**: Create a key in Vink with **Home Assistant** under **Wofür** (scope `haushalt`). One that can only read (`lesen`) or only report (`melden`) is not enough.
 - **"Vink did not reach Home Assistant at this address"**: The address has to work from the Vink server, not from your browser. If Vink runs in a container, `localhost` and names ending in `.local` do not work there. A login page in front of Home Assistant is in the way as well.
 - **An alarm does not show up in Vink**: After a start of Home Assistant it takes three minutes. After that, look for "Vink does not take the alarms of Home Assistant" in the log.
 - **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Vink may be holding back the event stream (`/api/v1/ereignisse`).
@@ -230,7 +234,7 @@ For a bug report, download the diagnostics from the menu of the integration. The
 
 ## Removal
 
-Delete the entry under **Settings > Devices & services > Vink**. This resolves all alarms Home Assistant has reported, and tells Vink to forget the webhook. If Vink cannot be reached at that moment, disconnect Home Assistant there by hand. Then remove **Vink** in HACS, or delete the folder `custom_components/vink`, and restart Home Assistant.
+Delete the entry under **Settings > Devices & services > Vink**. This resolves all alarms Home Assistant has reported, and tells Vink to forget the webhook. If Vink cannot be reached at that moment, disconnect Home Assistant there by hand. Then remove **Vink** in the Marketplace, or delete the folder `custom_components/vink`, and restart Home Assistant.
 
 A connection between Vink and Pleje stays, because both talk to each other directly. You can disconnect them in either app.
 
@@ -245,9 +249,9 @@ pytest -n auto --cov
 
 ## Deutsch
 
-Vink ist eine selbst gehostete App, die Alarme aufs Handy bringt, anzeigt, was gerade nicht stimmt, Alarme stummschaltet und sie im Verlauf behält. Diese Integration verbindet sie in beide Richtungen mit Home Assistant, komplett mit deutscher Oberfläche.
+[Vink](https://github.com/bryggers/vink) ist eine selbst gehostete App, die Alarme aufs Handy bringt, anzeigt, was gerade nicht stimmt, Alarme stummschaltet und sie im Verlauf behält. Diese Integration verbindet sie in beide Richtungen mit Home Assistant, komplett mit deutscher Oberfläche.
 
-**Einrichten:** In HACS `https://github.com/bryggers/vink-homeassistant` als benutzerdefiniertes Repository der Kategorie „Integration“ hinzufügen, **Vink** herunterladen und Home Assistant neu starten. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, mit dem Bereich `haushalt`.
+**Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
 
 **Home Assistant meldet an Vink:** Automationen melden Alarme mit der Aktion „Alarm melden“ und beenden sie mit „Alarm beheben“. Unter **Konfigurieren > Was Home Assistant meldet** kommen auf Wunsch ausgewählte Binärsensoren, schwache Batterien, Geräte ohne Verbindung und Reparaturen dazu. Ein Neustart löst nichts aus und beendet nichts: Gesendet wird erst drei Minuten nach dem Start.
 
