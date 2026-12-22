@@ -1,0 +1,449 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Vink",
+        "description": "Enter the address of your Vink server and an API key. Create the key in Vink under Einstellungen › Schlüssel (settings, keys), with the scope \"haushalt\".",
+        "data": {
+          "url": "URL",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "Address at which Home Assistant reaches Vink, for example {example_url}",
+          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+        }
+      },
+      "connect": {
+        "title": "Connect Vink",
+        "description": "Untick whatever you do not want. You can change this later in the options. There you also choose what Home Assistant reports to Vink on its own.",
+        "data": {
+          "fallback": "If Vink reaches no phone, Home Assistant reports the alarm",
+          "notify_entities": "Phones for this",
+          "home_assistant_url": "Address of this Home Assistant",
+          "replace_fallback": "Replace the other fallback",
+          "connect_pleje": "Connect Vink and Pleje with each other",
+          "pleje_entry": "Pleje server",
+          "pleje_reports": "Pleje reports overdue maintenance to Vink",
+          "replace_pleje": "Replace the other Pleje"
+        },
+        "data_description": {
+          "fallback": "Vink then sends such alarms to a webhook of Home Assistant. Home Assistant also uses these phones if an urgent alarm of its own does not get through to Vink within a minute.",
+          "notify_entities": "Every phone with the Home Assistant app has an entity for notifications.",
+          "home_assistant_url": "Vink has to reach Home Assistant at this address.",
+          "replace_fallback": "Vink then no longer uses the one it has now.",
+          "connect_pleje": "An alarm then shows which battery the device needs, and whether there is one in stock.",
+          "pleje_entry": "The Pleje that belongs to this Vink.",
+          "pleje_reports": "Important tasks that are overdue and batteries without a replacement become alarms.",
+          "replace_pleje": "Vink then forgets the one it is connected to now."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Vink again",
+        "description": "Vink at {url} rejected the API key. Create a new one in Vink under Einstellungen › Schlüssel (settings, keys) and enter it here.",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection to Vink",
+        "description": "Update the address or the API key of your Vink server.",
+        "data": {
+          "url": "URL",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "Address at which Home Assistant reaches Vink, for example {example_url}",
+          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Vink does not answer. Check the address and the network.",
+      "invalid_auth": "Vink rejected the API key.",
+      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "connect_not_allowed": "This API key may not connect anything. Use a key with the scope \"haushalt\".",
+      "notify_entities_missing": "Choose at least one phone, or untick the box above.",
+      "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
+      "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
+      "fallback_failed": "Vink did not change the fallback. Vink reports: {reason}",
+      "pleje_not_found": "Vink did not reach Pleje at the address Home Assistant uses. Untick the box to go on, and connect them in Vink instead. Vink reports: {reason}",
+      "pleje_conflict": "Vink is already connected to another Pleje. Tick the box \"Replace the other Pleje\" below, or untick this one.",
+      "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}",
+      "insufficient_scope": "This API key may do too little. Use a key with the scope \"haushalt\".",
+      "not_vink": "There is no Vink at this address, or it is too old for this integration.",
+      "unknown": "Unexpected error. The log has the details."
+    },
+    "abort": {
+      "already_configured": "This Vink server is already set up.",
+      "reauth_successful": "Vink accepted the new API key.",
+      "reconfigure_successful": "The connection to Vink has been changed.",
+      "wrong_instance": "There is a different Vink at this address. Add it as a new entry instead."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vink options",
+        "menu_options": {
+          "report": "What Home Assistant reports",
+          "settings": "Settings",
+          "connect": "Connections and fallback"
+        }
+      },
+      "report": {
+        "title": "What Home Assistant reports",
+        "description": "Home Assistant can tell Vink about problems on its own. Automations do not need any of this, they use the action \"Report alarm\".",
+        "data": {
+          "sensors": "Binary sensors",
+          "sensor_delay": "Delay for binary sensors",
+          "batteries": "Report low batteries",
+          "battery_threshold": "A battery is low below",
+          "battery_exclude": "Ignore the batteries of these devices",
+          "devices": "Report devices that are offline",
+          "device_minutes": "A device is offline after",
+          "device_exclude": "Devices that may be offline",
+          "repairs": "Report repairs"
+        },
+        "data_description": {
+          "sensors": "Each one is an alarm as long as it is on. Smoke, gas, carbon monoxide, moisture, and safety are critical, everything else is a warning.",
+          "sensor_delay": "How long a sensor has to be on before it is an alarm.",
+          "batteries": "One alarm per device. Phones with the Home Assistant app do not count.",
+          "battery_threshold": "The alarm ends once the battery is five points above this.",
+          "battery_exclude": "For example a vacuum cleaner that empties its battery every day.",
+          "devices": "One alarm per device without any available entity. If a whole integration has failed, there is one alarm for it instead. Phones with the Home Assistant app do not count.",
+          "device_minutes": "Shorter interruptions are not reported.",
+          "device_exclude": "For example a television that is unplugged at night.",
+          "repairs": "Everything Home Assistant lists under Settings > System > Repairs, unless somebody has ignored it."
+        }
+      },
+      "settings": {
+        "title": "Vink settings",
+        "data": {
+          "maintenance_minutes": "Length of maintenance",
+          "polling_interval": "Update interval without live connection"
+        },
+        "data_description": {
+          "maintenance_minutes": "For the switch \"Maintenance\", and wherever nobody says how long.",
+          "polling_interval": "Vink reports changes right away. This interval only counts while the live connection is down."
+        }
+      },
+      "connect": {
+        "title": "Connect Vink",
+        "description": "Untick whatever you do not want.",
+        "data": {
+          "fallback": "If Vink reaches no phone, Home Assistant reports the alarm",
+          "notify_entities": "Phones for this",
+          "home_assistant_url": "Address of this Home Assistant",
+          "replace_fallback": "Replace the other fallback",
+          "connect_pleje": "Connect Vink and Pleje with each other",
+          "pleje_entry": "Pleje server",
+          "pleje_reports": "Pleje reports overdue maintenance to Vink",
+          "replace_pleje": "Replace the other Pleje"
+        },
+        "data_description": {
+          "fallback": "Vink then sends such alarms to a webhook of Home Assistant. Home Assistant also uses these phones if an urgent alarm of its own does not get through to Vink within a minute.",
+          "notify_entities": "Every phone with the Home Assistant app has an entity for notifications.",
+          "home_assistant_url": "Vink has to reach Home Assistant at this address.",
+          "replace_fallback": "Vink then no longer uses the one it has now.",
+          "connect_pleje": "An alarm then shows which battery the device needs, and whether there is one in stock.",
+          "pleje_entry": "The Pleje that belongs to this Vink.",
+          "pleje_reports": "Important tasks that are overdue and batteries without a replacement become alarms.",
+          "replace_pleje": "Vink then forgets the one it is connected to now."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Vink does not answer. Check the address and the network.",
+      "invalid_auth": "Vink rejected the API key.",
+      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "connect_not_allowed": "This API key may not connect anything. Use a key with the scope \"haushalt\".",
+      "notify_entities_missing": "Choose at least one phone, or untick the box above.",
+      "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
+      "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
+      "fallback_failed": "Vink did not change the fallback. Vink reports: {reason}",
+      "pleje_not_found": "Vink did not reach Pleje at the address Home Assistant uses. Untick the box to go on, and connect them in Vink instead. Vink reports: {reason}",
+      "pleje_conflict": "Vink is already connected to another Pleje. Tick the box \"Replace the other Pleje\" below, or untick this one.",
+      "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "alarm": {
+        "name": "Alarm"
+      },
+      "critical_alarm": {
+        "name": "Critical alarm"
+      },
+      "sse_connected": {
+        "name": "Live connection"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Notification",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "critical": "Critical alarm",
+              "warning": "Warning",
+              "info": "Info",
+              "resolved": "Resolved"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "active_alarms": {
+        "name": "Active alarms",
+        "state_attributes": {
+          "alarms": {
+            "name": "Alarms"
+          }
+        }
+      },
+      "critical_alarms": {
+        "name": "Critical alarms"
+      },
+      "silenced_alarms": {
+        "name": "Silenced alarms"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Maintenance",
+        "state_attributes": {
+          "until": {
+            "name": "Until"
+          },
+          "reason": {
+            "name": "Reason"
+          },
+          "include_critical": {
+            "name": "Critical alarms are silent too"
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "severity": {
+      "options": {
+        "critical": "Critical",
+        "warning": "Warning",
+        "info": "Info"
+      }
+    },
+    "scope": {
+      "options": {
+        "this": "Only this alarm",
+        "all": "All alarms of this kind"
+      }
+    },
+    "state": {
+      "options": {
+        "firing": "Active alarms",
+        "all": "Resolved ones too"
+      }
+    }
+  },
+  "services": {
+    "report_alarm": {
+      "name": "Report alarm",
+      "description": "Reports an alarm to Vink, which brings it to your phone. It stays active until it is resolved or expires. Reporting it again updates it.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "title": {
+          "name": "Title",
+          "description": "What kind of problem it is. Alarms with the same name should have the same title."
+        },
+        "message": {
+          "name": "Message",
+          "description": "What exactly is wrong, in one line. This may change each time."
+        },
+        "severity": {
+          "name": "Severity",
+          "description": "Critical alarms get through during maintenance as well."
+        },
+        "alarm_id": {
+          "name": "Alarm ID",
+          "description": "Any text of your choice to update or resolve this very alarm later. If left empty, it is made from the name and the device or entity."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Alarms with the same name are bundled and can be silenced together. If left empty, it is made from the title."
+        },
+        "link": {
+          "name": "Link",
+          "description": "Address the alarm in Vink opens with a button."
+        },
+        "device_id": {
+          "name": "Device",
+          "description": "The device this is about. Vink links to it. Use this or the entity."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "The entity this is about. Vink links to it. Use this or the device."
+        },
+        "expires_hours": {
+          "name": "Expires after",
+          "description": "The alarm resolves itself after this time, unless it is reported again."
+        }
+      }
+    },
+    "resolve_alarm": {
+      "name": "Resolve alarm",
+      "description": "Ends alarms that were reported through \"Report alarm\". It is fine if there are none.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "alarm_id": {
+          "name": "Alarm ID",
+          "description": "The ID the alarm was reported with. Use this or the name."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Ends all alarms with this name. Use this or the alarm ID."
+        }
+      }
+    },
+    "silence_alarm": {
+      "name": "Silence alarm",
+      "description": "Keeps an alarm in Vink quiet for a while. It stays visible there.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "alarm_id": {
+          "name": "Alarm ID",
+          "description": "Number of the alarm in Vink, the \"id\" from \"Get alarms\". Use this or the name."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the alarm, which alarms of the same kind share, for example \"HaBatteryLow\"."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long, 30 days at most."
+        },
+        "scope": {
+          "name": "Scope",
+          "description": "Whether to silence only this alarm or all of its kind. With a name, it is always all of them."
+        }
+      }
+    },
+    "remove_silence": {
+      "name": "Remove silence",
+      "description": "Makes silenced alarms loud again.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "silence_id": {
+          "name": "Silence ID",
+          "description": "The \"id\" from the response of \"Silence alarm\", or from the list \"stumm\" of \"Get alarms\"."
+        }
+      }
+    },
+    "start_maintenance": {
+      "name": "Start maintenance",
+      "description": "Silences all alarms but critical ones for a while. If maintenance is already on, the new one takes its place.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long, 7 days at most. If left empty, the length from the options."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "What the maintenance is for, shown in Vink."
+        },
+        "include_critical": {
+          "name": "Include critical alarms",
+          "description": "Silence critical alarms as well. Nobody hears about smoke or water then."
+        }
+      }
+    },
+    "end_maintenance": {
+      "name": "End maintenance",
+      "description": "Makes all alarms loud again.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        }
+      }
+    },
+    "get_alarms": {
+      "name": "Get alarms",
+      "description": "Returns alarms, silences, and the maintenance that is on, the worst alarms first.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink server",
+          "description": "Only necessary if more than one Vink is set up."
+        },
+        "state": {
+          "name": "Alarms",
+          "description": "Whether to include alarms that are already resolved."
+        },
+        "days": {
+          "name": "Days",
+          "description": "How far to look back for resolved alarms."
+        }
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "{name} rejected the API key",
+      "description": "Vink at {url} no longer accepts the API key, so it gets no alarms from Home Assistant either. Create a new one in Vink under Einstellungen › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Vink."
+    },
+    "auth_failed_scope": {
+      "title": "The API key of {name} lacks rights",
+      "description": "The API key for Vink at {url} does not have the necessary scope. Create one with the scope \"haushalt\" in Vink under Einstellungen › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Vink."
+    },
+    "instance_unreachable": {
+      "title": "{name} cannot be reached",
+      "description": "Home Assistant has tried several times to reach Vink at {url}. Check whether Vink is running, and whether the address is still right. You can change it under Settings > Devices & services > Vink > Reconfigure."
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Vink rejected the API key."
+    },
+    "insufficient_scope": {
+      "message": "The API key for Vink may do too little. Create one with the scope \"haushalt\" and enter it through Reconfigure."
+    },
+    "cannot_connect": {
+      "message": "Vink does not answer."
+    },
+    "api_error": {
+      "message": "Vink reports: {error}"
+    },
+    "entry_not_found": {
+      "message": "There is no such Vink entry."
+    },
+    "entry_not_loaded": {
+      "message": "Vink is not set up."
+    },
+    "entry_id_required": {
+      "message": "More than one Vink is set up. Say which one with entry_id."
+    },
+    "alarm_missing": {
+      "message": "Say which alarm with alarm_id or name."
+    }
+  }
+}

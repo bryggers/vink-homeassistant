@@ -1,0 +1,68 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "alarm": {
+        "default": "mdi:bell-check-outline",
+        "state": {
+          "on": "mdi:bell-alert"
+        }
+      },
+      "critical_alarm": {
+        "default": "mdi:shield-check-outline",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
+      },
+      "sse_connected": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:lan-connect"
+        }
+      }
+    },
+    "event": {
+      "notification": {
+        "default": "mdi:message-badge-outline"
+      }
+    },
+    "sensor": {
+      "active_alarms": {
+        "default": "mdi:bell-outline"
+      },
+      "critical_alarms": {
+        "default": "mdi:alert-octagon-outline"
+      },
+      "silenced_alarms": {
+        "default": "mdi:bell-off-outline"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "default": "mdi:wrench-clock"
+      }
+    }
+  },
+  "services": {
+    "report_alarm": {
+      "service": "mdi:bell-plus-outline"
+    },
+    "resolve_alarm": {
+      "service": "mdi:bell-check-outline"
+    },
+    "silence_alarm": {
+      "service": "mdi:bell-sleep-outline"
+    },
+    "remove_silence": {
+      "service": "mdi:bell-ring-outline"
+    },
+    "start_maintenance": {
+      "service": "mdi:wrench-clock"
+    },
+    "end_maintenance": {
+      "service": "mdi:wrench-check-outline"
+    },
+    "get_alarms": {
+      "service": "mdi:format-list-bulleted"
+    }
+  }
+}

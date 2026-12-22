@@ -1,0 +1,195 @@
+report_alarm:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    title:
+      required: true
+      example: "Freezer is getting warm"
+      selector:
+        text:
+    message:
+      required: true
+      example: "-9 °C, the door may be open"
+      selector:
+        text:
+          multiline: true
+    severity:
+      required: true
+      default: warning
+      example: critical
+      selector:
+        select:
+          options:
+            - critical
+            - warning
+            - info
+          translation_key: severity
+    alarm_id:
+      required: false
+      example: freezer_cellar
+      selector:
+        text:
+    name:
+      required: false
+      example: FreezerWarm
+      selector:
+        text:
+    link:
+      required: false
+      example: "https://ha.example.net/dashboard-kitchen"
+      selector:
+        text:
+          type: url
+    device_id:
+      required: false
+      selector:
+        device:
+    entity_id:
+      required: false
+      example: sensor.freezer_temperature
+      selector:
+        entity:
+    expires_hours:
+      required: false
+      example: 12
+      selector:
+        number:
+          min: 0.1
+          max: 8760
+          step: 0.1
+          mode: box
+          unit_of_measurement: h
+
+resolve_alarm:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    alarm_id:
+      required: false
+      example: freezer_cellar
+      selector:
+        text:
+    name:
+      required: false
+      example: FreezerWarm
+      selector:
+        text:
+
+silence_alarm:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    alarm_id:
+      required: false
+      example: 23
+      selector:
+        number:
+          min: 1
+          mode: box
+    name:
+      required: false
+      example: HaBatteryLow
+      selector:
+        text:
+    duration:
+      required: false
+      default:
+        hours: 1
+      example: '{"hours": 8}'
+      selector:
+        duration:
+          enable_day: true
+          enable_second: false
+    scope:
+      required: false
+      default: this
+      example: all
+      selector:
+        select:
+          options:
+            - this
+            - all
+          translation_key: scope
+
+remove_silence:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    silence_id:
+      required: true
+      example: "0b8f0f4e-3f0a-4c43-9d53-2f6d2a1b7c11"
+      selector:
+        text:
+
+start_maintenance:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    duration:
+      required: false
+      example: '{"minutes": 30}'
+      selector:
+        duration:
+          enable_day: true
+          enable_second: false
+    reason:
+      required: false
+      example: "Update of the server"
+      selector:
+        text:
+    include_critical:
+      required: false
+      default: false
+      selector:
+        boolean:
+
+end_maintenance:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+
+get_alarms:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: vink
+    state:
+      required: false
+      default: firing
+      example: all
+      selector:
+        select:
+          options:
+            - firing
+            - all
+          translation_key: state
+    days:
+      required: false
+      default: 7
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 365
+          mode: box
+          unit_of_measurement: d

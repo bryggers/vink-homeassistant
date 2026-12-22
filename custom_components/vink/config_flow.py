@@ -1,0 +1,408 @@
+"""Config flow for the Vink integration."""
+
+from collections.abc import Mapping
+import logging
+from typing import Any
+
+import probatio as vol
+
+from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.const import (
+    CONF_API_KEY,
+    CONF_URL,
+    CONF_WEBHOOK_ID,
+    PERCENTAGE,
+    UnitOfTime,
+)
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    DeviceSelector,
+    DeviceSelectorConfig,
+    EntityFilterSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
+
+from .api import (
+    VinkApiClient,
+    VinkApiError,
+    VinkAuthError,
+    VinkNotFoundError,
+    VinkScopeError,
+    VinkWrongAppError,
+)
+from .connect import URL_SELECTOR, ConnectStep
+from .const import (
+    CONF_BATTERIES,
+    CONF_BATTERY_EXCLUDE,
+    CONF_BATTERY_THRESHOLD,
+    CONF_DEVICE_EXCLUDE,
+    CONF_DEVICE_MINUTES,
+    CONF_DEVICES,
+    CONF_HOME_ASSISTANT_URL,
+    CONF_MAINTENANCE_MINUTES,
+    CONF_POLLING_INTERVAL,
+    CONF_REPAIRS,
+    CONF_SENSOR_DELAY,
+    CONF_SENSORS,
+    DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_DEVICE_MINUTES,
+    DEFAULT_MAINTENANCE_MINUTES,
+    DEFAULT_POLLING_INTERVAL,
+    DEFAULT_SENSOR_DELAY,
+    DOMAIN,
+    EXAMPLE_URL,
+    MAX_BATTERY_THRESHOLD,
+    MAX_DEVICE_MINUTES,
+    MAX_MAINTENANCE,
+    MAX_POLLING_INTERVAL,
+    MAX_SENSOR_DELAY,
+    MIN_BATTERY_THRESHOLD,
+    MIN_DEVICE_MINUTES,
+    MIN_POLLING_INTERVAL,
+    SCOPE_HOUSEHOLD,
+)
+from .data import VinkConfigEntry
+from .entity import instance_name
+from .helpers import normalize_url, whole_minutes
+from .models import VinkInfo
+
+_LOGGER = logging.getLogger(__name__)
+
+API_KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+USER_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_URL): URL_SELECTOR,
+        vol.Required(CONF_API_KEY): API_KEY_SELECTOR,
+    }
+)
+
+REAUTH_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_API_KEY): API_KEY_SELECTOR,
+    }
+)
+
+
+def _number(minimum: int, maximum: int, unit: str, step: int = 1) -> vol.All[Any]:
+    """Return a field for a whole number, the frontend sends all numbers as floats."""
+    return vol.All(
+        NumberSelector(
+            NumberSelectorConfig(
+                min=minimum,
+                max=maximum,
+                step=step,
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement=unit,
+            )
+        ),
+        vol.Coerce(int),
+    )
+
+
+SETTINGS_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_MAINTENANCE_MINUTES, default=DEFAULT_MAINTENANCE_MINUTES): _number(
+            1, whole_minutes(MAX_MAINTENANCE), UnitOfTime.MINUTES
+        ),
+        vol.Required(CONF_POLLING_INTERVAL, default=DEFAULT_POLLING_INTERVAL): _number(
+            MIN_POLLING_INTERVAL, MAX_POLLING_INTERVAL, UnitOfTime.SECONDS, step=10
+        ),
+    }
+)
+
+
+@callback
+def _async_report_schema(hass: HomeAssistant) -> vol.Schema:
+    """Return the form for what Home Assistant reports on its own."""
+    own_sensors = [
+        entity.entity_id
+        for entity in er.async_get(hass).entities.values()
+        if entity.platform == DOMAIN and entity.domain == BINARY_SENSOR_DOMAIN
+    ]
+    with_battery = [
+        EntityFilterSelectorConfig(domain=domain, device_class=SensorDeviceClass.BATTERY)
+        for domain in (SENSOR_DOMAIN, BINARY_SENSOR_DOMAIN)
+    ]
+    return vol.Schema(
+        {
+            vol.Optional(CONF_SENSORS): EntitySelector(
+                EntitySelectorConfig(
+                    domain=BINARY_SENSOR_DOMAIN, exclude_entities=own_sensors, multiple=True
+                )
+            ),
+            vol.Required(CONF_SENSOR_DELAY, default=DEFAULT_SENSOR_DELAY): _number(
+                0, MAX_SENSOR_DELAY, UnitOfTime.SECONDS
+            ),
+            vol.Required(CONF_BATTERIES, default=False): BooleanSelector(),
+            vol.Required(CONF_BATTERY_THRESHOLD, default=DEFAULT_BATTERY_THRESHOLD): _number(
+                MIN_BATTERY_THRESHOLD, MAX_BATTERY_THRESHOLD, PERCENTAGE
+            ),
+            vol.Optional(CONF_BATTERY_EXCLUDE): DeviceSelector(
+                DeviceSelectorConfig(entity=with_battery, multiple=True)
+            ),
+            vol.Required(CONF_DEVICES, default=False): BooleanSelector(),
+            vol.Required(CONF_DEVICE_MINUTES, default=DEFAULT_DEVICE_MINUTES): _number(
+                MIN_DEVICE_MINUTES, MAX_DEVICE_MINUTES, UnitOfTime.MINUTES
+            ),
+            vol.Optional(CONF_DEVICE_EXCLUDE): DeviceSelector(DeviceSelectorConfig(multiple=True)),
+            vol.Required(CONF_REPAIRS, default=False): BooleanSelector(),
+        }
+    )
+
+
+class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Vink."""
+
+    VERSION = 1
+    MINOR_VERSION = 1
+
+    # Set as soon as the server has been asked who it is
+    _info: VinkInfo
+    _data: dict[str, Any]
+    _connect: ConnectStep
+
+    def _client(self, url: str, api_key: str) -> VinkApiClient:
+        return VinkApiClient(url, api_key, async_get_clientsession(self.hass))
+
+    async def _async_validate_connection(self, url: str, api_key: str) -> str | None:
+        """Ask the server who it is, keep the answer or return an error."""
+        try:
+            self._info = await self._client(url, api_key).async_get_info()
+        except VinkScopeError:
+            return "insufficient_scope"
+        except VinkAuthError:
+            return "invalid_auth"
+        except VinkWrongAppError, VinkNotFoundError:
+            return "not_vink"
+        except VinkApiError:
+            return "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected error while connecting to Vink at %s", url)
+            return "unknown"
+        if self._info.bereich != SCOPE_HOUSEHOLD:
+            return "insufficient_scope"
+        await self.async_set_unique_id(self._info.instanz_id, raise_on_progress=False)
+        return None
+
+    async def _async_validate_input(
+        self, user_input: dict[str, Any]
+    ) -> tuple[dict[str, str], dict[str, Any]]:
+        """Validate address and key, return form errors and the cleaned input."""
+        url = normalize_url(user_input[CONF_URL])
+        api_key = user_input[CONF_API_KEY].strip()
+        if url is None:
+            return {CONF_URL: "invalid_url"}, {}
+        if error := await self._async_validate_connection(url, api_key):
+            return {"base": error}, {}
+        return {}, {CONF_URL: url, CONF_API_KEY: api_key}
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Handle manual configuration by URL and API key."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors, self._data = await self._async_validate_input(user_input)
+            if not errors:
+                self._abort_if_unique_id_configured()
+                self._connect = ConnectStep(
+                    self.hass,
+                    self._client(self._data[CONF_URL], self._data[CONF_API_KEY]),
+                    self._info.funktionen,
+                    data={},
+                    options={},
+                )
+                return await self.async_step_connect()
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            errors=errors,
+            description_placeholders={"example_url": EXAMPLE_URL},
+        )
+
+    async def async_step_connect(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Connect Vink with Home Assistant and Pleje."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await self._connect.async_submit(user_input)
+            if not errors:
+                return self.async_create_entry(
+                    title=instance_name(self._info),
+                    data={**self._data, **self._connect.data},
+                    options=self._connect.options,
+                )
+
+        return self.async_show_form(
+            step_id="connect",
+            data_schema=self.add_suggested_values_to_schema(self._connect.schema, user_input),
+            errors=errors,
+            description_placeholders={"reason": self._connect.reason},
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """Initiate re-authentication when the API key is rejected or revoked."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle re-authentication confirmation with a new API key."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors, data = await self._async_validate_input(
+                {CONF_URL: entry.data[CONF_URL], **user_input}
+            )
+            if not errors:
+                self._abort_if_unique_id_mismatch(reason="wrong_instance")
+                return self.async_update_reload_and_abort(entry, data_updates=data)
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=REAUTH_SCHEMA,
+            errors=errors,
+            description_placeholders={"url": entry.data[CONF_URL]},
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle reconfiguration of URL and API key."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors, updates = await self._async_validate_input(user_input)
+            if not errors:
+                self._abort_if_unique_id_mismatch(reason="wrong_instance")
+                return self.async_update_reload_and_abort(
+                    entry, title=instance_name(self._info), data_updates=updates
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                USER_SCHEMA, user_input or {CONF_URL: entry.data[CONF_URL]}
+            ),
+            errors=errors,
+            description_placeholders={"example_url": EXAMPLE_URL},
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> VinkOptionsFlow:
+        """Create the Vink options flow."""
+        return VinkOptionsFlow()
+
+
+class VinkOptionsFlow(OptionsFlowWithReload):
+    """Handle Vink options with automatic entry reload on save."""
+
+    config_entry: VinkConfigEntry
+    # Set before the menu offers the connect step
+    _connect: ConnectStep
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show what can be changed, connections only while Vink answers."""
+        menu = ["report", "settings"]
+        client = VinkApiClient(
+            self.config_entry.data[CONF_URL],
+            self.config_entry.data[CONF_API_KEY],
+            async_get_clientsession(self.hass),
+        )
+        try:
+            info = await client.async_get_info()
+        except VinkApiError as err:
+            _LOGGER.debug("Not offering connections, Vink does not answer: %s", err)
+        else:
+            self._connect = ConnectStep(
+                self.hass,
+                client,
+                info.funktionen,
+                data=self.config_entry.data,
+                options=self.config_entry.options,
+            )
+            menu.append("connect")
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def async_step_report(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose what Home Assistant reports to Vink on its own."""
+        if user_input is not None:
+            # A field that was emptied is missing from the input
+            return self._async_save(
+                {
+                    CONF_SENSORS: [],
+                    CONF_BATTERY_EXCLUDE: [],
+                    CONF_DEVICE_EXCLUDE: [],
+                    **user_input,
+                }
+            )
+
+        return self.async_show_form(
+            step_id="report",
+            data_schema=self.add_suggested_values_to_schema(
+                _async_report_schema(self.hass), self.config_entry.options
+            ),
+        )
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage general options."""
+        if user_input is not None:
+            return self._async_save(user_input)
+
+        return self.async_show_form(
+            step_id="settings",
+            data_schema=self.add_suggested_values_to_schema(
+                SETTINGS_SCHEMA, self.config_entry.options
+            ),
+        )
+
+    async def async_step_connect(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Connect Vink with Home Assistant and Pleje, or end that."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await self._connect.async_submit(user_input)
+            if not errors:
+                kept = {
+                    key: value
+                    for key, value in self.config_entry.data.items()
+                    if key not in (CONF_WEBHOOK_ID, CONF_HOME_ASSISTANT_URL)
+                }
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, data={**kept, **self._connect.data}
+                )
+                return self._async_save(self._connect.options)
+
+        return self.async_show_form(
+            step_id="connect",
+            data_schema=self.add_suggested_values_to_schema(self._connect.schema, user_input),
+            errors=errors,
+            description_placeholders={"reason": self._connect.reason},
+        )
+
+    @callback
+    def _async_save(self, changes: dict[str, Any]) -> ConfigFlowResult:
+        """Save the options of one step and keep the others."""
+        return self.async_create_entry(data={**self.config_entry.options, **changes})

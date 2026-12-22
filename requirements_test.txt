@@ -1,0 +1,10 @@
+# The test helpers and Home Assistant always have the same version. Their fixtures
+# need the Bluetooth packages in the versions Home Assistant pins.
+pytest-homeassistant[bluetooth]==2026.12.3
+pytest-cov>=7.0.0
+ruff>=0.17.0
+mypy>=2.5.0
+# Same versions as in the manifest of the conversation integration
+gazetteer-matcher==1.1.0
+hassil==3.13.1
+home-assistant-intents==2026.12.1

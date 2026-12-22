@@ -1,0 +1,449 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Vink verbinden",
+        "description": "Gib die Adresse deines Vink-Servers und einen Schlüssel ein. Den Schlüssel legst du in Vink unter Einstellungen › Schlüssel an, mit dem Bereich „haushalt“.",
+        "data": {
+          "url": "Adresse (URL)",
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "url": "Adresse, unter der Home Assistant Vink erreicht, zum Beispiel {example_url}",
+          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+        }
+      },
+      "connect": {
+        "title": "Vink verbinden",
+        "description": "Nimm das Häkchen weg, wo du etwas nicht möchtest. In den Optionen lässt sich das später ändern. Dort wählst du auch aus, was Home Assistant von sich aus an Vink meldet.",
+        "data": {
+          "fallback": "Erreicht Vink kein Handy, meldet Home Assistant den Alarm",
+          "notify_entities": "Handys dafür",
+          "home_assistant_url": "Adresse dieses Home Assistant",
+          "replace_fallback": "Den anderen Ersatzweg ersetzen",
+          "connect_pleje": "Vink und Pleje miteinander verbinden",
+          "pleje_entry": "Pleje-Server",
+          "pleje_reports": "Pleje meldet überfällige Pflege an Vink",
+          "replace_pleje": "Das andere Pleje ersetzen"
+        },
+        "data_description": {
+          "fallback": "Vink schickt solche Alarme dann an einen Webhook von Home Assistant. Home Assistant nimmt diese Handys auch, wenn ein eigener dringender Alarm nicht innerhalb einer Minute bei Vink ankommt.",
+          "notify_entities": "Jedes Handy mit der Home-Assistant-App hat eine Entität für Mitteilungen.",
+          "home_assistant_url": "Unter dieser Adresse muss Vink Home Assistant erreichen.",
+          "replace_fallback": "Vink benutzt den bisherigen dann nicht mehr.",
+          "connect_pleje": "Am Alarm steht dann, welche Batterie das Gerät braucht und ob noch eine da ist.",
+          "pleje_entry": "Das Pleje, das zu diesem Vink gehört.",
+          "pleje_reports": "Wichtige überfällige Aufgaben und Batterien ohne Ersatz werden zu Alarmen.",
+          "replace_pleje": "Vink vergisst dann das, mit dem es bisher verbunden ist."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Bei Vink neu anmelden",
+        "description": "Vink unter {url} hat den Schlüssel abgelehnt. Leg in Vink unter Einstellungen › Schlüssel einen neuen an und trag ihn hier ein.",
+        "data": {
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung zu Vink ändern",
+        "description": "Ändere die Adresse oder den Schlüssel deines Vink-Servers.",
+        "data": {
+          "url": "Adresse (URL)",
+          "api_key": "Schlüssel"
+        },
+        "data_description": {
+          "url": "Adresse, unter der Home Assistant Vink erreicht, zum Beispiel {example_url}",
+          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
+      "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
+      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen mit dem Bereich „haushalt“.",
+      "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
+      "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
+      "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
+      "fallback_failed": "Vink hat den Ersatzweg nicht geändert. Vink meldet: {reason}",
+      "pleje_not_found": "Vink erreicht Pleje nicht unter der Adresse, die Home Assistant benutzt. Nimm das Häkchen weg, um weiterzumachen, und verbinde die beiden stattdessen in Vink. Vink meldet: {reason}",
+      "pleje_conflict": "Vink ist schon mit einem anderen Pleje verbunden. Setze unten das Häkchen „Das andere Pleje ersetzen“, oder nimm dieses hier weg.",
+      "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}",
+      "insufficient_scope": "Dieser Schlüssel darf zu wenig. Nimm einen mit dem Bereich „haushalt“.",
+      "not_vink": "Unter dieser Adresse gibt es kein Vink, oder es ist zu alt für diese Integration.",
+      "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll."
+    },
+    "abort": {
+      "already_configured": "Dieser Vink-Server ist schon eingerichtet.",
+      "reauth_successful": "Vink hat den neuen Schlüssel angenommen.",
+      "reconfigure_successful": "Die Verbindung zu Vink ist geändert.",
+      "wrong_instance": "Unter dieser Adresse läuft ein anderes Vink. Richte es als neuen Eintrag ein."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vink-Optionen",
+        "menu_options": {
+          "report": "Was Home Assistant meldet",
+          "settings": "Einstellungen",
+          "connect": "Verbindungen und Ersatzweg"
+        }
+      },
+      "report": {
+        "title": "Was Home Assistant meldet",
+        "description": "Home Assistant kann Vink von sich aus Probleme melden. Automationen brauchen nichts davon, sie benutzen die Aktion „Alarm melden“.",
+        "data": {
+          "sensors": "Binärsensoren",
+          "sensor_delay": "Verzögerung für Binärsensoren",
+          "batteries": "Schwache Batterien melden",
+          "battery_threshold": "Eine Batterie ist schwach unter",
+          "battery_exclude": "Batterien dieser Geräte ignorieren",
+          "devices": "Geräte ohne Verbindung melden",
+          "device_minutes": "Ein Gerät ist ohne Verbindung nach",
+          "device_exclude": "Geräte, die ohne Verbindung sein dürfen",
+          "repairs": "Reparaturen melden"
+        },
+        "data_description": {
+          "sensors": "Jeder ist ein Alarm, solange er an ist. Rauch, Gas, Kohlenmonoxid, Feuchtigkeit und Sicherheit sind kritisch, alles andere ist eine Warnung.",
+          "sensor_delay": "So lange muss ein Sensor an sein, bevor er ein Alarm ist.",
+          "batteries": "Ein Alarm je Gerät. Handys mit der Home-Assistant-App zählen nicht.",
+          "battery_threshold": "Der Alarm endet erst, wenn die Batterie fünf Punkte darüber liegt.",
+          "battery_exclude": "Zum Beispiel ein Saugroboter, der seinen Akku jeden Tag leert.",
+          "devices": "Ein Alarm je Gerät, von dem keine Entität mehr verfügbar ist. Ist eine ganze Integration ausgefallen, gibt es stattdessen einen Alarm für sie. Handys mit der Home-Assistant-App zählen nicht.",
+          "device_minutes": "Kürzere Unterbrechungen werden nicht gemeldet.",
+          "device_exclude": "Zum Beispiel ein Fernseher, der nachts keinen Strom hat.",
+          "repairs": "Alles, was Home Assistant unter Einstellungen > System > Reparaturen aufführt, solange es niemand ignoriert hat."
+        }
+      },
+      "settings": {
+        "title": "Vink-Einstellungen",
+        "data": {
+          "maintenance_minutes": "Dauer einer Wartung",
+          "polling_interval": "Abrufintervall ohne Live-Verbindung"
+        },
+        "data_description": {
+          "maintenance_minutes": "Für den Schalter „Wartung“ und überall, wo keine Dauer angegeben ist.",
+          "polling_interval": "Vink meldet Änderungen sofort. Dieses Intervall gilt nur, solange die Live-Verbindung unterbrochen ist."
+        }
+      },
+      "connect": {
+        "title": "Vink verbinden",
+        "description": "Nimm das Häkchen weg, wo du etwas nicht möchtest.",
+        "data": {
+          "fallback": "Erreicht Vink kein Handy, meldet Home Assistant den Alarm",
+          "notify_entities": "Handys dafür",
+          "home_assistant_url": "Adresse dieses Home Assistant",
+          "replace_fallback": "Den anderen Ersatzweg ersetzen",
+          "connect_pleje": "Vink und Pleje miteinander verbinden",
+          "pleje_entry": "Pleje-Server",
+          "pleje_reports": "Pleje meldet überfällige Pflege an Vink",
+          "replace_pleje": "Das andere Pleje ersetzen"
+        },
+        "data_description": {
+          "fallback": "Vink schickt solche Alarme dann an einen Webhook von Home Assistant. Home Assistant nimmt diese Handys auch, wenn ein eigener dringender Alarm nicht innerhalb einer Minute bei Vink ankommt.",
+          "notify_entities": "Jedes Handy mit der Home-Assistant-App hat eine Entität für Mitteilungen.",
+          "home_assistant_url": "Unter dieser Adresse muss Vink Home Assistant erreichen.",
+          "replace_fallback": "Vink benutzt den bisherigen dann nicht mehr.",
+          "connect_pleje": "Am Alarm steht dann, welche Batterie das Gerät braucht und ob noch eine da ist.",
+          "pleje_entry": "Das Pleje, das zu diesem Vink gehört.",
+          "pleje_reports": "Wichtige überfällige Aufgaben und Batterien ohne Ersatz werden zu Alarmen.",
+          "replace_pleje": "Vink vergisst dann das, mit dem es bisher verbunden ist."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
+      "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
+      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen mit dem Bereich „haushalt“.",
+      "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
+      "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
+      "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
+      "fallback_failed": "Vink hat den Ersatzweg nicht geändert. Vink meldet: {reason}",
+      "pleje_not_found": "Vink erreicht Pleje nicht unter der Adresse, die Home Assistant benutzt. Nimm das Häkchen weg, um weiterzumachen, und verbinde die beiden stattdessen in Vink. Vink meldet: {reason}",
+      "pleje_conflict": "Vink ist schon mit einem anderen Pleje verbunden. Setze unten das Häkchen „Das andere Pleje ersetzen“, oder nimm dieses hier weg.",
+      "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "alarm": {
+        "name": "Alarm"
+      },
+      "critical_alarm": {
+        "name": "Kritischer Alarm"
+      },
+      "sse_connected": {
+        "name": "Live-Verbindung"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Mitteilung",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "critical": "Kritischer Alarm",
+              "warning": "Warnung",
+              "info": "Info",
+              "resolved": "Behoben"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "active_alarms": {
+        "name": "Aktive Alarme",
+        "state_attributes": {
+          "alarms": {
+            "name": "Alarme"
+          }
+        }
+      },
+      "critical_alarms": {
+        "name": "Kritische Alarme"
+      },
+      "silenced_alarms": {
+        "name": "Stummgeschaltete Alarme"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Wartung",
+        "state_attributes": {
+          "until": {
+            "name": "Bis"
+          },
+          "reason": {
+            "name": "Anlass"
+          },
+          "include_critical": {
+            "name": "Auch Kritisches ist stumm"
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "severity": {
+      "options": {
+        "critical": "Kritisch",
+        "warning": "Warnung",
+        "info": "Info"
+      }
+    },
+    "scope": {
+      "options": {
+        "this": "Nur dieser Alarm",
+        "all": "Alle Alarme dieser Art"
+      }
+    },
+    "state": {
+      "options": {
+        "firing": "Aktive Alarme",
+        "all": "Auch behobene"
+      }
+    }
+  },
+  "services": {
+    "report_alarm": {
+      "name": "Alarm melden",
+      "description": "Meldet einen Alarm an Vink, das ihn aufs Handy bringt. Er bleibt aktiv, bis er behoben ist oder abläuft. Noch einmal gemeldet, wird er aktualisiert.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Um was für ein Problem es geht. Alarme mit demselben Namen sollten denselben Titel haben."
+        },
+        "message": {
+          "name": "Text",
+          "description": "Was genau los ist, in einer Zeile. Das darf sich jedes Mal ändern."
+        },
+        "severity": {
+          "name": "Schwere",
+          "description": "Kritische Alarme kommen auch während einer Wartung durch."
+        },
+        "alarm_id": {
+          "name": "Alarm-ID",
+          "description": "Ein beliebiger Text, um genau diesen Alarm später zu aktualisieren oder zu beheben. Bleibt das leer, entsteht er aus dem Namen und dem Gerät oder der Entität."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Alarme mit demselben Namen werden gebündelt und lassen sich zusammen stummschalten. Bleibt das leer, entsteht er aus dem Titel."
+        },
+        "link": {
+          "name": "Link",
+          "description": "Adresse, die der Alarm in Vink mit einem Knopf öffnet."
+        },
+        "device_id": {
+          "name": "Gerät",
+          "description": "Das Gerät, um das es geht. Vink verlinkt darauf. Entweder das oder die Entität."
+        },
+        "entity_id": {
+          "name": "Entität",
+          "description": "Die Entität, um die es geht. Vink verlinkt darauf. Entweder das oder das Gerät."
+        },
+        "expires_hours": {
+          "name": "Läuft ab nach",
+          "description": "Nach dieser Zeit gilt der Alarm von selbst als behoben, wenn er nicht noch einmal gemeldet wird."
+        }
+      }
+    },
+    "resolve_alarm": {
+      "name": "Alarm beheben",
+      "description": "Beendet Alarme, die über „Alarm melden“ gekommen sind. Gibt es keine, ist das kein Fehler.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "alarm_id": {
+          "name": "Alarm-ID",
+          "description": "Die ID, mit der der Alarm gemeldet wurde. Entweder das oder der Name."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Beendet alle Alarme mit diesem Namen. Entweder das oder die Alarm-ID."
+        }
+      }
+    },
+    "silence_alarm": {
+      "name": "Alarm stummschalten",
+      "description": "Lässt einen Alarm in Vink eine Zeit lang schweigen. Sichtbar bleibt er dort.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "alarm_id": {
+          "name": "Alarm-ID",
+          "description": "Nummer des Alarms in Vink, die „id“ aus „Alarme abrufen“. Entweder das oder der Name."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Alarms, den alle Alarme derselben Art teilen, zum Beispiel „HaBatteryLow“."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Wie lange, höchstens 30 Tage."
+        },
+        "scope": {
+          "name": "Umfang",
+          "description": "Ob nur dieser Alarm schweigt oder alle seiner Art. Mit einem Namen sind es immer alle."
+        }
+      }
+    },
+    "remove_silence": {
+      "name": "Stummschaltung aufheben",
+      "description": "Macht stummgeschaltete Alarme wieder laut.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "silence_id": {
+          "name": "ID der Stummschaltung",
+          "description": "Die „id“ aus der Antwort von „Alarm stummschalten“ oder aus der Liste „stumm“ von „Alarme abrufen“."
+        }
+      }
+    },
+    "start_maintenance": {
+      "name": "Wartung starten",
+      "description": "Schaltet für eine Weile alles außer kritischen Alarmen stumm. Läuft schon eine Wartung, gilt danach die neue.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Wie lange, höchstens 7 Tage. Bleibt das leer, gilt die Dauer aus den Optionen."
+        },
+        "reason": {
+          "name": "Anlass",
+          "description": "Wofür die Wartung ist, zu sehen in Vink."
+        },
+        "include_critical": {
+          "name": "Auch Kritisches",
+          "description": "Auch kritische Alarme stummschalten. Von Rauch oder Wasser erfährt dann niemand."
+        }
+      }
+    },
+    "end_maintenance": {
+      "name": "Wartung beenden",
+      "description": "Macht alle Alarme wieder laut.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        }
+      }
+    },
+    "get_alarms": {
+      "name": "Alarme abrufen",
+      "description": "Liefert Alarme, Stummschaltungen und die laufende Wartung, die schwersten Alarme zuerst.",
+      "fields": {
+        "entry_id": {
+          "name": "Vink-Server",
+          "description": "Nur nötig, wenn mehr als ein Vink eingerichtet ist."
+        },
+        "state": {
+          "name": "Alarme",
+          "description": "Ob auch behobene Alarme dabei sein sollen."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Wie weit für behobene Alarme zurückgeschaut wird."
+        }
+      }
+    }
+  },
+  "issues": {
+    "auth_failed": {
+      "title": "{name} hat den Schlüssel abgelehnt",
+      "description": "Vink unter {url} nimmt den Schlüssel nicht mehr an und bekommt deshalb auch keine Alarme von Home Assistant. Leg in Vink unter Einstellungen › Schlüssel einen neuen an und trag ihn unter Einstellungen > Geräte & Dienste > Vink ein."
+    },
+    "auth_failed_scope": {
+      "title": "Der Schlüssel für {name} hat zu wenig Rechte",
+      "description": "Dem Schlüssel für Vink unter {url} fehlt der nötige Bereich. Leg in Vink unter Einstellungen › Schlüssel einen mit dem Bereich „haushalt“ an und trag ihn unter Einstellungen > Geräte & Dienste > Vink ein."
+    },
+    "instance_unreachable": {
+      "title": "{name} ist nicht erreichbar",
+      "description": "Home Assistant hat mehrmals versucht, Vink unter {url} zu erreichen. Prüfe, ob Vink läuft und ob die Adresse noch stimmt. Ändern kannst du sie unter Einstellungen > Geräte & Dienste > Vink > Neu konfigurieren."
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Vink hat den Schlüssel abgelehnt."
+    },
+    "insufficient_scope": {
+      "message": "Der Schlüssel für Vink darf zu wenig. Leg einen mit dem Bereich „haushalt“ an und trag ihn über „Neu konfigurieren“ ein."
+    },
+    "cannot_connect": {
+      "message": "Vink antwortet nicht."
+    },
+    "api_error": {
+      "message": "Vink meldet: {error}"
+    },
+    "entry_not_found": {
+      "message": "Diesen Vink-Eintrag gibt es nicht."
+    },
+    "entry_not_loaded": {
+      "message": "Vink ist nicht eingerichtet."
+    },
+    "entry_id_required": {
+      "message": "Es ist mehr als ein Vink eingerichtet. Gib mit entry_id an, welches gemeint ist."
+    },
+    "alarm_missing": {
+      "message": "Gib mit alarm_id oder name an, um welchen Alarm es geht."
+    }
+  }
+}
