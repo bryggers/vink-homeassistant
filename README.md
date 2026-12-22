@@ -265,4 +265,4 @@ pytest -n auto --cov
 
 ## License
 
-AGPL-3.0-or-later, see [LICENSE](LICENSE).
+AGPL-3.0-or-later, see [LICENSE](LICENSE). Parts of the integration come from [styr-homeassistant](https://github.com/sty-re/styr-homeassistant), under the same license. The bell in the icon is from [Framework7 Icons](https://github.com/framework7io/framework7-icons), © 2016 Vladimir Kharlampidi, MIT.
