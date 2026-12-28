@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Connect to Vink",
-        "description": "Enter the address of your Vink server and an API key. Create the key in Vink under Einstellungen › Schlüssel (settings, keys), with the scope \"haushalt\".",
+        "description": "Enter the address of your Vink server and an API key. Create the key in Vink under Einstellungen › Schlüssel (settings, keys), and choose \"Home Assistant\" under \"Wofür\" (what for).",
         "data": {
           "url": "URL",
           "api_key": "API key"
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Vink, for example {example_url}",
-          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+          "api_key": "Starts with vink_ and must have been created for \"Home Assistant\" in Vink."
         }
       },
       "connect": {
@@ -44,7 +44,7 @@
           "api_key": "API key"
         },
         "data_description": {
-          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+          "api_key": "Starts with vink_ and must have been created for \"Home Assistant\" in Vink."
         }
       },
       "reconfigure": {
@@ -56,7 +56,7 @@
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Vink, for example {example_url}",
-          "api_key": "Starts with vink_ and needs the scope \"haushalt\"."
+          "api_key": "Starts with vink_ and must have been created for \"Home Assistant\" in Vink."
         }
       }
     },
@@ -64,7 +64,7 @@
       "cannot_connect": "Vink does not answer. Check the address and the network.",
       "invalid_auth": "Vink rejected the API key.",
       "invalid_url": "Enter a complete address that starts with http:// or https://.",
-      "connect_not_allowed": "This API key may not connect anything. Use a key with the scope \"haushalt\".",
+      "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
@@ -72,7 +72,7 @@
       "pleje_not_found": "Vink did not reach Pleje at the address Home Assistant uses. Untick the box to go on, and connect them in Vink instead. Vink reports: {reason}",
       "pleje_conflict": "Vink is already connected to another Pleje. Tick the box \"Replace the other Pleje\" below, or untick this one.",
       "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}",
-      "insufficient_scope": "This API key may do too little. Use a key with the scope \"haushalt\".",
+      "insufficient_scope": "This API key may do too little. Use one created for \"Home Assistant\" in Vink.",
       "not_vink": "There is no Vink at this address, or it is too old for this integration.",
       "unknown": "Unexpected error. The log has the details."
     },
@@ -159,7 +159,7 @@
       "cannot_connect": "Vink does not answer. Check the address and the network.",
       "invalid_auth": "Vink rejected the API key.",
       "invalid_url": "Enter a complete address that starts with http:// or https://.",
-      "connect_not_allowed": "This API key may not connect anything. Use a key with the scope \"haushalt\".",
+      "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
@@ -413,7 +413,7 @@
     },
     "auth_failed_scope": {
       "title": "The API key of {name} lacks rights",
-      "description": "The API key for Vink at {url} does not have the necessary scope. Create one with the scope \"haushalt\" in Vink under Einstellungen › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Vink."
+      "description": "The API key for Vink at {url} may do too little. Create one for \"Home Assistant\" in Vink under Einstellungen › Schlüssel (settings, keys), and enter it under Settings > Devices & services > Vink."
     },
     "instance_unreachable": {
       "title": "{name} cannot be reached",
@@ -425,7 +425,7 @@
       "message": "Vink rejected the API key."
     },
     "insufficient_scope": {
-      "message": "The API key for Vink may do too little. Create one with the scope \"haushalt\" and enter it through Reconfigure."
+      "message": "The API key for Vink may do too little. Create one for \"Home Assistant\" and enter it through Reconfigure."
     },
     "cannot_connect": {
       "message": "Vink does not answer."

@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Mit Vink verbinden",
-        "description": "Gib die Adresse deines Vink-Servers und einen Schlüssel ein. Den Schlüssel legst du in Vink unter Einstellungen › Schlüssel an, mit dem Bereich „haushalt“.",
+        "description": "Gib die Adresse deines Vink-Servers und einen Schlüssel ein. Den Schlüssel legst du in Vink unter Einstellungen › Schlüssel an, dort bei „Wofür“ „Home Assistant“ wählen.",
         "data": {
           "url": "Adresse (URL)",
           "api_key": "Schlüssel"
         },
         "data_description": {
           "url": "Adresse, unter der Home Assistant Vink erreicht, zum Beispiel {example_url}",
-          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+          "api_key": "Beginnt mit vink_ und muss in Vink für „Home Assistant“ angelegt sein."
         }
       },
       "connect": {
@@ -44,7 +44,7 @@
           "api_key": "Schlüssel"
         },
         "data_description": {
-          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+          "api_key": "Beginnt mit vink_ und muss in Vink für „Home Assistant“ angelegt sein."
         }
       },
       "reconfigure": {
@@ -56,7 +56,7 @@
         },
         "data_description": {
           "url": "Adresse, unter der Home Assistant Vink erreicht, zum Beispiel {example_url}",
-          "api_key": "Beginnt mit vink_ und braucht den Bereich „haushalt“."
+          "api_key": "Beginnt mit vink_ und muss in Vink für „Home Assistant“ angelegt sein."
         }
       }
     },
@@ -64,7 +64,7 @@
       "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
       "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
       "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
-      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen mit dem Bereich „haushalt“.",
+      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
@@ -72,7 +72,7 @@
       "pleje_not_found": "Vink erreicht Pleje nicht unter der Adresse, die Home Assistant benutzt. Nimm das Häkchen weg, um weiterzumachen, und verbinde die beiden stattdessen in Vink. Vink meldet: {reason}",
       "pleje_conflict": "Vink ist schon mit einem anderen Pleje verbunden. Setze unten das Häkchen „Das andere Pleje ersetzen“, oder nimm dieses hier weg.",
       "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}",
-      "insufficient_scope": "Dieser Schlüssel darf zu wenig. Nimm einen mit dem Bereich „haushalt“.",
+      "insufficient_scope": "Dieser Schlüssel darf zu wenig. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "not_vink": "Unter dieser Adresse gibt es kein Vink, oder es ist zu alt für diese Integration.",
       "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll."
     },
@@ -159,7 +159,7 @@
       "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
       "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
       "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
-      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen mit dem Bereich „haushalt“.",
+      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
@@ -413,7 +413,7 @@
     },
     "auth_failed_scope": {
       "title": "Der Schlüssel für {name} hat zu wenig Rechte",
-      "description": "Dem Schlüssel für Vink unter {url} fehlt der nötige Bereich. Leg in Vink unter Einstellungen › Schlüssel einen mit dem Bereich „haushalt“ an und trag ihn unter Einstellungen > Geräte & Dienste > Vink ein."
+      "description": "Der Schlüssel für Vink unter {url} darf zu wenig. Leg in Vink unter Einstellungen › Schlüssel einen für „Home Assistant“ an und trag ihn unter Einstellungen > Geräte & Dienste > Vink ein."
     },
     "instance_unreachable": {
       "title": "{name} ist nicht erreichbar",
@@ -425,7 +425,7 @@
       "message": "Vink hat den Schlüssel abgelehnt."
     },
     "insufficient_scope": {
-      "message": "Der Schlüssel für Vink darf zu wenig. Leg einen mit dem Bereich „haushalt“ an und trag ihn über „Neu konfigurieren“ ein."
+      "message": "Der Schlüssel für Vink darf zu wenig. Leg einen für „Home Assistant“ an und trag ihn über „Neu konfigurieren“ ein."
     },
     "cannot_connect": {
       "message": "Vink antwortet nicht."
