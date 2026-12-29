@@ -103,6 +103,10 @@ async def test_setup_device_and_unload(
         ("https://vink.example.net/", "https://vink.example.net"),
         (None, BASE_URL),
         ("kaputt", BASE_URL),
+        # Without its public address, Vink names itself like this
+        ("http://localhost:3300", BASE_URL),
+        ("http://127.0.0.1:3300", BASE_URL),
+        ("http://[::1]:3300", BASE_URL),
     ],
 )
 async def test_configuration_url(

@@ -18,6 +18,7 @@ from .const import (
 )
 from .models import (
     VinkAlarms,
+    VinkConnectResult,
     VinkInfo,
     VinkReportResult,
     VinkSilenceResult,
@@ -40,6 +41,14 @@ class VinkApiError(Exception):
 
 class VinkConnectionError(VinkApiError):
     """Raised when Vink cannot be reached or gives an unexpected answer."""
+
+
+class VinkRedirectError(VinkConnectionError):
+    """Raised when the address leads to another one.
+
+    Nothing follows it there: aiohttp drops the API key on the way, and the answer
+    would be that the key is wrong.
+    """
 
 
 class VinkWrongAppError(VinkConnectionError):
@@ -108,6 +117,8 @@ class VinkApiClient:
         if 200 <= response.status < 300:
             return
         message = f"HTTP {response.status}"
+        if 300 <= response.status < 400:
+            raise VinkRedirectError(message, status=response.status)
         try:
             payload = await response.json(content_type=None)
         except ValueError:
@@ -140,6 +151,7 @@ class VinkApiClient:
                 params=params,
                 json=json_body,
                 timeout=aiohttp.ClientTimeout(total=timeout),
+                allow_redirects=False,
             ) as response:
                 await self._raise_for_status(response)
                 data = await response.json(content_type=None)
@@ -243,15 +255,12 @@ class VinkApiClient:
 
     async def async_connect_pleje(
         self, *, url: str, api_key: str, reports: bool, replace: bool = False
-    ) -> bool:
-        """Introduce Pleje via POST /api/v1/verbund with a borrowed key.
-
-        Returns whether Pleje knows Vink now as well.
-        """
+    ) -> VinkConnectResult:
+        """Introduce Pleje via POST /api/v1/verbund with a borrowed key."""
         return await self._request(
             "POST",
             "/verbund",
-            lambda data: bool(data.get("gegenseitig", False)),
+            VinkConnectResult.from_dict,
             json_body={
                 "app": APP_PLEJE,
                 "url": url,
@@ -282,6 +291,7 @@ class VinkApiClient:
                 f"{self._base_url}/api/v1/ereignisse",
                 headers={**self._headers("text/event-stream"), "Cache-Control": "no-cache"},
                 timeout=timeout,
+                allow_redirects=False,
             ) as response:
                 await self._raise_for_status(response)
                 on_connected()

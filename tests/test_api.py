@@ -16,10 +16,12 @@ from custom_components.vink.api import (
     VinkConflictError,
     VinkConnectionError,
     VinkNotFoundError,
+    VinkRedirectError,
     VinkScopeError,
     VinkUnprocessableError,
     VinkWrongAppError,
 )
+from custom_components.vink.models import VinkConnectResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -127,7 +129,8 @@ async def test_write_endpoints(client: VinkApiClient, aioclient_mock: AiohttpCli
     await client.async_connect_home_assistant(
         link="http://ha", fallback_url="http://ha/hook", replace=True
     )
-    assert await client.async_connect_pleje(url=PLEJE_URL, api_key=PLEJE_KEY, reports=False)
+    connected = await client.async_connect_pleje(url=PLEJE_URL, api_key=PLEJE_KEY, reports=False)
+    assert connected == VinkConnectResult(gegenseitig=True, grund=None)
     assert requests(aioclient_mock, "POST", "/verbund") == [
         {"app": "home_assistant", "link": None},
         {
@@ -162,6 +165,8 @@ async def test_write_endpoints(client: VinkApiClient, aioclient_mock: AiohttpCli
         (404, {"fehler": "Unbekannt"}, VinkNotFoundError, "Unbekannt"),
         (409, {"fehler": "Schon behoben"}, VinkConflictError, "Schon behoben"),
         (422, {"fehler": "Kein Pleje"}, VinkUnprocessableError, "Kein Pleje"),
+        (300, None, VinkRedirectError, "HTTP 300"),
+        (399, {"fehler": "x"}, VinkRedirectError, "HTTP 399"),
         (500, {"fehler": ""}, VinkConnectionError, "HTTP 500"),
         (503, {"fehler": "Alertmanager fehlt"}, VinkConnectionError, "Alertmanager fehlt"),
         (503, ["kaputt"], VinkConnectionError, "HTTP 503"),
@@ -333,6 +338,7 @@ async def test_sse_stream_parsing() -> None:
     [
         ({"exc": aiohttp.ClientError("reset")}, VinkConnectionError),
         ({"exc": TimeoutError()}, VinkConnectionError),
+        ({"status": 302}, VinkRedirectError),
         ({"status": 401, "json": {"fehler": "Nein"}}, VinkAuthError),
     ],
 )
@@ -372,3 +378,17 @@ async def test_secrets_are_not_logged(
     for secret in (API_KEY, PLEJE_KEY, WEBHOOK_ID):
         assert secret not in str(err.value)
         assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [("Pleje antwortet nicht.", "Pleje antwortet nicht."), (" ", None), (None, None), ({}, None)],
+)
+async def test_why_pleje_does_not_know_vink(
+    client: VinkApiClient, aioclient_mock: AiohttpClientMocker, reason: Any, expected: str | None
+) -> None:
+    """Test the reason is a sentence or nothing, older servers do not send one."""
+    answer = {"app": "vink", "gegenseitig": False, "grund": reason}
+    aioclient_mock.post(f"{API}/verbund", json=answer)
+    result = await client.async_connect_pleje(url=PLEJE_URL, api_key=PLEJE_KEY, reports=True)
+    assert result == VinkConnectResult(gegenseitig=False, grund=expected)

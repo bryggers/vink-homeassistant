@@ -1,6 +1,7 @@
 """Small helpers shared by the Vink modules."""
 
 from datetime import timedelta
+from ipaddress import ip_address
 from math import ceil
 from urllib.parse import urlparse
 
@@ -10,14 +11,26 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 def normalize_url(raw_url: str) -> str | None:
     """Return a base URL without trailing slash, or None if it is not http(s)."""
-    cleaned = raw_url.strip().rstrip("/")
     try:
-        parsed = urlparse(cleaned)
+        parsed = urlparse(raw_url.strip())
+        # urlparse validates the port only when it is accessed.
+        if parsed.port == 0:
+            return None
     except ValueError:
         return None
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return None
-    return cleaned
+    # Vink lives at the root, but people copy the address of a page
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def is_loopback(url: str) -> bool:
+    """Return whether an address only works on the machine it belongs to."""
+    host = urlparse(url).hostname or ""
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost" or host.endswith(".localhost")
 
 
 @callback

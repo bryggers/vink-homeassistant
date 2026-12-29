@@ -14,8 +14,8 @@ import probatio as vol
 
 from homeassistant.components import webhook
 from homeassistant.components.notify import DOMAIN as NOTIFY_DOMAIN
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigEntryState
+from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -117,7 +117,14 @@ class ConnectStep:
         # Set if this Home Assistant is the fallback already
         self._old_webhook_id: str | None = data.get(CONF_WEBHOOK_ID)
         self._webhook_id = self._old_webhook_id or webhook.async_generate_id()
-        self._fallback_default = self._old_webhook_id is not None or not features.ersatzweg
+        # On an empty installation there is no phone to select. Keep an existing
+        # fallback selected even while its notification entities are unavailable.
+        self._fallback_default = self._old_webhook_id is not None or (
+            not features.ersatzweg
+            and any(
+                state.state != STATE_UNAVAILABLE for state in hass.states.async_all(NOTIFY_DOMAIN)
+            )
+        )
         self._suggested_url = data.get(CONF_HOME_ASSISTANT_URL) or internal_url(hass)
         self._suggested_entities: list[str] = options.get(CONF_NOTIFY_ENTITIES, [])
         self._offer_replace_fallback = False
@@ -126,17 +133,23 @@ class ConnectStep:
         if not features.pleje:
             self._pleje_entries = [
                 entry
-                for entry in hass.config_entries.async_entries(PLEJE_DOMAIN)
+                for entry in sorted(
+                    hass.config_entries.async_entries(PLEJE_DOMAIN),
+                    key=lambda entry: entry.created_at,
+                    reverse=True,
+                )
                 if entry.state is ConfigEntryState.LOADED
                 and entry.data.get(CONF_URL)
                 and entry.data.get(CONF_API_KEY)
+                # Pleje no longer accepts its key, for example after a reinstallation
+                and not any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
             ]
         self._offer_replace_pleje = False
 
         # What belongs into the config entry afterwards
         self.data: dict[str, Any] = {}
         self.options: dict[str, Any] = {}
-        # Why Vink refused something, in its own words
+        # Why Vink refused something or Pleje does not know it, in the words of Vink
         self.reason = ""
 
     @property
@@ -156,7 +169,10 @@ class ConnectStep:
         if self._offer_replace_fallback:
             fields[vol.Required(CONF_REPLACE_FALLBACK, default=False)] = BooleanSelector()
         if self._pleje_entries:
-            fields[vol.Required(CONF_CONNECT_PLEJE, default=True)] = BooleanSelector()
+            # The Supervisor advertises a private hostname. An external Docker
+            # installation needs Pleje's published port instead.
+            direct = not self._pleje_entries[0].data.get("slug")
+            fields[vol.Required(CONF_CONNECT_PLEJE, default=direct)] = BooleanSelector()
             if len(self._pleje_entries) > 1:
                 fields[vol.Required(CONF_PLEJE_ENTRY, default=self._pleje_entries[0].entry_id)] = (
                     SelectSelector(
@@ -190,7 +206,9 @@ class ConnectStep:
 
         if user_input.get(CONF_CONNECT_PLEJE, False):
             try:
-                await self._async_connect_pleje(user_input)
+                if not await self._async_connect_pleje(user_input):
+                    error = "pleje_one_way" if self.reason else "pleje_one_way_no_reason"
+                    return {CONF_CONNECT_PLEJE: error}
             except VinkApiError as err:
                 self.reason = err.message
                 self._offer_replace_pleje |= isinstance(err, VinkConflictError)
@@ -239,7 +257,7 @@ class ConnectStep:
         self.options = {CONF_NOTIFY_ENTITIES: []}
         return {}
 
-    async def _async_connect_pleje(self, user_input: dict[str, Any]) -> None:
+    async def _async_connect_pleje(self, user_input: dict[str, Any]) -> bool:
         """Introduce Vink and Pleje to each other."""
         entry = next(
             (
@@ -250,16 +268,15 @@ class ConnectStep:
             self._pleje_entries[0],
         )
         # The key belongs to Home Assistant, Vink exchanges it for one of its own
-        mutual = await self._client.async_connect_pleje(
+        result = await self._client.async_connect_pleje(
             url=str(entry.data[CONF_URL]),
             api_key=str(entry.data[CONF_API_KEY]),
             reports=user_input.get(CONF_PLEJE_REPORTS, True),
             replace=user_input.get(CONF_REPLACE_PLEJE, False),
         )
-        if not mutual:
-            _LOGGER.warning(
-                "Vink is connected to Pleje, but Pleje does not know Vink at %s",
-                self._client.base_url,
-            )
+        if not result.gegenseitig:
+            self.reason = result.grund or ""
+            return False
         # Do not connect Pleje a second time if Home Assistant fails afterwards
         self._pleje_entries = []
+        return True

@@ -15,7 +15,7 @@
       },
       "connect": {
         "title": "Connect Vink",
-        "description": "Untick whatever you do not want. You can change this later in the options. There you also choose what Home Assistant reports to Vink on its own.",
+        "description": "Choose the connections you want. You can change this later in the options. There you also choose what Home Assistant reports to Vink on its own.",
         "data": {
           "fallback": "If Vink reaches no phone, Home Assistant reports the alarm",
           "notify_entities": "Phones for this",
@@ -31,7 +31,7 @@
           "notify_entities": "Every phone with the Home Assistant app has an entity for notifications.",
           "home_assistant_url": "Vink has to reach Home Assistant at this address.",
           "replace_fallback": "Vink then no longer uses the one it has now.",
-          "connect_pleje": "An alarm then shows which battery the device needs, and whether there is one in stock.",
+          "connect_pleje": "An alarm then shows the battery and stock. If Pleje runs as a Home Assistant app, connect it in Vink using its published port instead.",
           "pleje_entry": "The Pleje that belongs to this Vink.",
           "pleje_reports": "Important tasks that are overdue and batteries without a replacement become alarms.",
           "replace_pleje": "Vink then forgets the one it is connected to now."
@@ -63,12 +63,16 @@
     "error": {
       "cannot_connect": "Vink does not answer. Check the address and the network.",
       "invalid_auth": "Vink rejected the API key.",
-      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "invalid_url": "Enter the full address including http or https, with a valid port if needed.",
+      "redirected": "This address redirects. Enter the address it leads to, usually with https instead of http. If it leads to a sign-in page in front of Vink, use an address without that page.",
+      "redirected_reauth": "The address of Vink redirects. Under Reconfigure, enter the one it leads to, usually with https instead of http.",
       "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
       "fallback_failed": "Vink did not change the fallback. Vink reports: {reason}",
+      "pleje_one_way": "Vink can reach Pleje, but Pleje did not confirm the way back. Try again, or untick to continue and finish the connection in Vink under Einstellungen › Apps › Pleje. Vink reports: {reason}",
+      "pleje_one_way_no_reason": "Vink can reach Pleje, but Pleje did not confirm the way back. Try again, or untick to continue and finish the connection in Vink under Einstellungen › Apps › Pleje.",
       "pleje_not_found": "Vink did not reach Pleje at the address Home Assistant uses. Untick the box to go on, and connect them in Vink instead. Vink reports: {reason}",
       "pleje_conflict": "Vink is already connected to another Pleje. Tick the box \"Replace the other Pleje\" below, or untick this one.",
       "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}",
@@ -80,7 +84,7 @@
       "already_configured": "This Vink server is already set up.",
       "reauth_successful": "Vink accepted the new API key.",
       "reconfigure_successful": "The connection to Vink has been changed.",
-      "wrong_instance": "There is a different Vink at this address. Add it as a new entry instead."
+      "wrong_instance": "There is a different Vink at this address, for example after a reinstallation. Add it as a new entry. If the previous one no longer exists, delete this entry."
     }
   },
   "options": {
@@ -132,7 +136,7 @@
       },
       "connect": {
         "title": "Connect Vink",
-        "description": "Untick whatever you do not want.",
+        "description": "Choose the connections you want.",
         "data": {
           "fallback": "If Vink reaches no phone, Home Assistant reports the alarm",
           "notify_entities": "Phones for this",
@@ -148,7 +152,7 @@
           "notify_entities": "Every phone with the Home Assistant app has an entity for notifications.",
           "home_assistant_url": "Vink has to reach Home Assistant at this address.",
           "replace_fallback": "Vink then no longer uses the one it has now.",
-          "connect_pleje": "An alarm then shows which battery the device needs, and whether there is one in stock.",
+          "connect_pleje": "An alarm then shows the battery and stock. If Pleje runs as a Home Assistant app, connect it in Vink using its published port instead.",
           "pleje_entry": "The Pleje that belongs to this Vink.",
           "pleje_reports": "Important tasks that are overdue and batteries without a replacement become alarms.",
           "replace_pleje": "Vink then forgets the one it is connected to now."
@@ -158,12 +162,14 @@
     "error": {
       "cannot_connect": "Vink does not answer. Check the address and the network.",
       "invalid_auth": "Vink rejected the API key.",
-      "invalid_url": "Enter a complete address that starts with http:// or https://.",
+      "invalid_url": "Enter the full address including http or https, with a valid port if needed.",
       "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
       "fallback_failed": "Vink did not change the fallback. Vink reports: {reason}",
+      "pleje_one_way": "Vink can reach Pleje, but Pleje did not confirm the way back. Try again, or untick to continue and finish the connection in Vink under Einstellungen › Apps › Pleje. Vink reports: {reason}",
+      "pleje_one_way_no_reason": "Vink can reach Pleje, but Pleje did not confirm the way back. Try again, or untick to continue and finish the connection in Vink under Einstellungen › Apps › Pleje.",
       "pleje_not_found": "Vink did not reach Pleje at the address Home Assistant uses. Untick the box to go on, and connect them in Vink instead. Vink reports: {reason}",
       "pleje_conflict": "Vink is already connected to another Pleje. Tick the box \"Replace the other Pleje\" below, or untick this one.",
       "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}"

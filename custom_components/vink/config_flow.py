@@ -9,6 +9,8 @@ import probatio as vol
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_USER,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -44,6 +46,7 @@ from .api import (
     VinkApiError,
     VinkAuthError,
     VinkNotFoundError,
+    VinkRedirectError,
     VinkScopeError,
     VinkWrongAppError,
 )
@@ -192,6 +195,9 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             return "invalid_auth"
         except VinkWrongAppError, VinkNotFoundError:
             return "not_vink"
+        except VinkRedirectError:
+            # The form to sign in again has no field for the address
+            return "redirected_reauth" if self.source == SOURCE_REAUTH else "redirected"
         except VinkApiError:
             return "cannot_connect"
         except Exception:
@@ -199,6 +205,11 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             return "unknown"
         if self._info.bereich != SCOPE_HOUSEHOLD:
             return "insufficient_scope"
+        if self.source == SOURCE_USER:
+            # A form left open in another window must not block a new attempt.
+            for flow in self._async_in_progress(match_context={"unique_id": self._info.instanz_id}):
+                if flow["context"]["source"] == SOURCE_USER:
+                    self.hass.config_entries.flow.async_abort(flow["flow_id"])
         await self.async_set_unique_id(self._info.instanz_id, raise_on_progress=False)
         return None
 

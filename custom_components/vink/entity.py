@@ -8,7 +8,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import VinkCoordinator
 from .data import VinkConfigEntry
-from .helpers import normalize_url
+from .helpers import is_loopback, normalize_url
 from .models import VinkInfo
 
 
@@ -30,13 +30,15 @@ def device_info(entry: VinkConfigEntry, info: VinkInfo | None) -> DeviceInfo:
         return DeviceInfo(
             identifiers=identifiers, name=entry.title, entry_type=DeviceEntryType.SERVICE
         )
+    # Without its public address, Vink names localhost
+    link = normalize_url(info.link or "")
     return DeviceInfo(
         identifiers=identifiers,
         name=instance_name(info),
         manufacturer=MANUFACTURER,
         model="Vink",
         sw_version=info.version,
-        configuration_url=normalize_url(info.link or "") or str(entry.data[CONF_URL]),
+        configuration_url=link if link and not is_loopback(link) else str(entry.data[CONF_URL]),
         entry_type=DeviceEntryType.SERVICE,
     )
 

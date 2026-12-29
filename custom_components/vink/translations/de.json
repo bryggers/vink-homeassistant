@@ -15,7 +15,7 @@
       },
       "connect": {
         "title": "Vink verbinden",
-        "description": "Nimm das Häkchen weg, wo du etwas nicht möchtest. In den Optionen lässt sich das später ändern. Dort wählst du auch aus, was Home Assistant von sich aus an Vink meldet.",
+        "description": "Wähle die gewünschten Verbindungen. In den Optionen lässt sich das später ändern. Dort wählst du auch aus, was Home Assistant von sich aus an Vink meldet.",
         "data": {
           "fallback": "Erreicht Vink kein Handy, meldet Home Assistant den Alarm",
           "notify_entities": "Handys dafür",
@@ -31,7 +31,7 @@
           "notify_entities": "Jedes Handy mit der Home-Assistant-App hat eine Entität für Mitteilungen.",
           "home_assistant_url": "Unter dieser Adresse muss Vink Home Assistant erreichen.",
           "replace_fallback": "Vink benutzt den bisherigen dann nicht mehr.",
-          "connect_pleje": "Am Alarm steht dann, welche Batterie das Gerät braucht und ob noch eine da ist.",
+          "connect_pleje": "Am Alarm stehen dann Batterie und Vorrat. Läuft Pleje als Home-Assistant-App, verbinde es in Vink über den freigegebenen Port.",
           "pleje_entry": "Das Pleje, das zu diesem Vink gehört.",
           "pleje_reports": "Wichtige überfällige Aufgaben und Batterien ohne Ersatz werden zu Alarmen.",
           "replace_pleje": "Vink vergisst dann das, mit dem es bisher verbunden ist."
@@ -63,12 +63,16 @@
     "error": {
       "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
       "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
-      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "invalid_url": "Gib die vollständige Adresse mit http oder https ein, bei Bedarf mit gültigem Port.",
+      "redirected": "Diese Adresse leitet weiter. Gib die Adresse ein, zu der sie führt, meist mit https statt http. Führt sie zu einer Anmeldeseite vor Vink, nimm eine Adresse ohne diese Seite.",
+      "redirected_reauth": "Die Adresse von Vink leitet weiter. Trag unter „Neu konfigurieren“ die Adresse ein, zu der sie führt, meist mit https statt http.",
       "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
       "fallback_failed": "Vink hat den Ersatzweg nicht geändert. Vink meldet: {reason}",
+      "pleje_one_way": "Vink erreicht Pleje, aber Pleje hat den Rückweg nicht bestätigt. Versuche es erneut, oder nimm das Häkchen weg und stelle die Verbindung in Vink unter Einstellungen › Apps › Pleje fertig. Vink meldet: {reason}",
+      "pleje_one_way_no_reason": "Vink erreicht Pleje, aber Pleje hat den Rückweg nicht bestätigt. Versuche es erneut, oder nimm das Häkchen weg und stelle die Verbindung in Vink unter Einstellungen › Apps › Pleje fertig.",
       "pleje_not_found": "Vink erreicht Pleje nicht unter der Adresse, die Home Assistant benutzt. Nimm das Häkchen weg, um weiterzumachen, und verbinde die beiden stattdessen in Vink. Vink meldet: {reason}",
       "pleje_conflict": "Vink ist schon mit einem anderen Pleje verbunden. Setze unten das Häkchen „Das andere Pleje ersetzen“, oder nimm dieses hier weg.",
       "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}",
@@ -80,7 +84,7 @@
       "already_configured": "Dieser Vink-Server ist schon eingerichtet.",
       "reauth_successful": "Vink hat den neuen Schlüssel angenommen.",
       "reconfigure_successful": "Die Verbindung zu Vink ist geändert.",
-      "wrong_instance": "Unter dieser Adresse läuft ein anderes Vink. Richte es als neuen Eintrag ein."
+      "wrong_instance": "Unter dieser Adresse läuft ein anderes Vink, zum Beispiel nach einer Neuinstallation. Richte es als neuen Eintrag ein. Gibt es das bisherige nicht mehr, lösche diesen Eintrag."
     }
   },
   "options": {
@@ -132,7 +136,7 @@
       },
       "connect": {
         "title": "Vink verbinden",
-        "description": "Nimm das Häkchen weg, wo du etwas nicht möchtest.",
+        "description": "Wähle die gewünschten Verbindungen.",
         "data": {
           "fallback": "Erreicht Vink kein Handy, meldet Home Assistant den Alarm",
           "notify_entities": "Handys dafür",
@@ -148,7 +152,7 @@
           "notify_entities": "Jedes Handy mit der Home-Assistant-App hat eine Entität für Mitteilungen.",
           "home_assistant_url": "Unter dieser Adresse muss Vink Home Assistant erreichen.",
           "replace_fallback": "Vink benutzt den bisherigen dann nicht mehr.",
-          "connect_pleje": "Am Alarm steht dann, welche Batterie das Gerät braucht und ob noch eine da ist.",
+          "connect_pleje": "Am Alarm stehen dann Batterie und Vorrat. Läuft Pleje als Home-Assistant-App, verbinde es in Vink über den freigegebenen Port.",
           "pleje_entry": "Das Pleje, das zu diesem Vink gehört.",
           "pleje_reports": "Wichtige überfällige Aufgaben und Batterien ohne Ersatz werden zu Alarmen.",
           "replace_pleje": "Vink vergisst dann das, mit dem es bisher verbunden ist."
@@ -158,12 +162,14 @@
     "error": {
       "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
       "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
-      "invalid_url": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
+      "invalid_url": "Gib die vollständige Adresse mit http oder https ein, bei Bedarf mit gültigem Port.",
       "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
       "fallback_failed": "Vink hat den Ersatzweg nicht geändert. Vink meldet: {reason}",
+      "pleje_one_way": "Vink erreicht Pleje, aber Pleje hat den Rückweg nicht bestätigt. Versuche es erneut, oder nimm das Häkchen weg und stelle die Verbindung in Vink unter Einstellungen › Apps › Pleje fertig. Vink meldet: {reason}",
+      "pleje_one_way_no_reason": "Vink erreicht Pleje, aber Pleje hat den Rückweg nicht bestätigt. Versuche es erneut, oder nimm das Häkchen weg und stelle die Verbindung in Vink unter Einstellungen › Apps › Pleje fertig.",
       "pleje_not_found": "Vink erreicht Pleje nicht unter der Adresse, die Home Assistant benutzt. Nimm das Häkchen weg, um weiterzumachen, und verbinde die beiden stattdessen in Vink. Vink meldet: {reason}",
       "pleje_conflict": "Vink ist schon mit einem anderen Pleje verbunden. Setze unten das Häkchen „Das andere Pleje ersetzen“, oder nimm dieses hier weg.",
       "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}"

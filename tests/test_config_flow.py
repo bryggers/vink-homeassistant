@@ -98,11 +98,29 @@ async def test_user_flow(
 
 @pytest.mark.usefixtures("mock_setup_entry")
 @pytest.mark.parametrize(
+    "path", ["/einstellungen/schluessel", "/anmelden?weiter=%2F", "/#x", "/api/v1/"]
+)
+async def test_setup_with_the_address_of_a_page(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, path: str
+) -> None:
+    """Test whoever copies the address from the browser ends up at Vink itself."""
+    aioclient_mock.get(INFO_URL, json=INFO_PAYLOAD)
+    aioclient_mock.post(f"{API}/verbund", json={"app": "vink"})
+    result = await start_user_flow(hass, {CONF_URL: f"{BASE_URL}{path}", CONF_API_KEY: API_KEY})
+    result = await finish(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_URL] == BASE_URL
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+@pytest.mark.parametrize(
     ("url", "answer", "errors"),
     [
         ("ftp://vink.example.net", {"json": INFO_PAYLOAD}, {CONF_URL: "invalid_url"}),
         ("vink.example.net", {"json": INFO_PAYLOAD}, {CONF_URL: "invalid_url"}),
+        ("http://vink.example.net:abc", {"json": INFO_PAYLOAD}, {CONF_URL: "invalid_url"}),
         ("http://[kaputt", {"json": INFO_PAYLOAD}, {CONF_URL: "invalid_url"}),
+        (BASE_URL, {"status": 301}, {"base": "redirected"}),
         (BASE_URL, {"status": 401, "json": {"fehler": "x"}}, {"base": "invalid_auth"}),
         (BASE_URL, {"status": 403, "json": {"fehler": "x"}}, {"base": "insufficient_scope"}),
         # These keys may ask who is there, but that is not enough
@@ -144,6 +162,20 @@ async def test_user_flow_errors_and_recovery(
     )
     finished = await finish(hass, dict(retried))
     assert finished["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_new_setup_replaces_an_abandoned_form(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A form left open must not block a new attempt, and only one stays open."""
+    aioclient_mock.get(INFO_URL, json=INFO_PAYLOAD)
+    data = {CONF_URL: BASE_URL, CONF_API_KEY: API_KEY}
+    first = await start_user_flow(hass, data)
+    assert first["step_id"] == "connect"
+    second = await start_user_flow(hass, data)
+    assert second["step_id"] == "connect"
+    open_flows = hass.config_entries.flow.async_progress_by_handler("vink")
+    assert [flow["flow_id"] for flow in open_flows] == [second["flow_id"]]
 
 
 async def test_user_flow_already_configured(

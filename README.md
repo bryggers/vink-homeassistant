@@ -53,10 +53,12 @@ Go to **Settings > Devices & services > Add integration**, and select **Vink**.
 
 ### Connections
 
-The next step offers two connections. Untick whatever you do not want. You find the same step later under **Configure > Connections and fallback**.
+The next step offers two connections. Choose the connections you want. On a new Home Assistant without notification entities, make sure the fallback is off until you have a phone set up. You find the same step later under **Configure > Connections and fallback**.
 
 - **If Vink reaches no phone, Home Assistant reports the alarm.** Choose one or more phones with the Home Assistant app. Vink then sends such alarms to a webhook of Home Assistant, which turns them into notifications. For that, Vink needs an address at which it reaches Home Assistant, and tries it out right away. Home Assistant also uses these phones on its own, see [If Vink cannot be reached](#if-vink-cannot-be-reached).
 - **Connect Vink and Pleje with each other.** This is offered if the [Pleje integration](https://github.com/bryggers/pleje-homeassistant) is set up here as well. Vink then shows with an alarm which battery the device needs, and whether there is one in stock. If you like, Pleje reports overdue maintenance to Vink.
+
+If Pleje runs as a Home Assistant app, its Supervisor hostname is usually private to Home Assistant. Make sure that connection is not ticked here. In the configuration of the Pleje app, turn on **Show disabled ports** under **Network** and publish `3000/tcp` on an unused LAN port such as `3100`. Then connect it from **Vink > Apps > Pleje** using the Home Assistant host’s LAN address and that port. Use a separate Pleje API key. A sidebar link is not an API address. [Step-by-step instructions in German](https://github.com/bryggers/vink/blob/main/docs/verbindungen.md).
 
 ### Settings
 
@@ -254,6 +256,8 @@ pytest -n auto --cov
 [Vink](https://github.com/bryggers/vink) ist eine selbst gehostete App, die Alarme aufs Handy bringt, anzeigt, was gerade nicht stimmt, Alarme stummschaltet und sie im Verlauf behält. Diese Integration verbindet sie in beide Richtungen mit Home Assistant, komplett mit deutscher Oberfläche.
 
 **Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
+
+**Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Läuft Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
 
 **Home Assistant meldet an Vink:** Automationen melden Alarme mit der Aktion „Alarm melden“ und beenden sie mit „Alarm beheben“. Unter **Konfigurieren > Was Home Assistant meldet** kommen auf Wunsch ausgewählte Binärsensoren, schwache Batterien, Geräte ohne Verbindung und Reparaturen dazu. Ein Neustart löst nichts aus und beendet nichts: Gesendet wird erst drei Minuten nach dem Start.
 

@@ -25,7 +25,7 @@ from custom_components.vink.const import (
 )
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID
+from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.network import NoURLAvailableError
@@ -122,8 +122,20 @@ async def test_form_offers_what_is_useful(
 ) -> None:
     """Test the form depends on the server, and on Pleje being set up here."""
     result = await open_connect(hass, aioclient_mock, features())
-    fallback = {CONF_FALLBACK: True, CONF_NOTIFY_ENTITIES: [], CONF_HOME_ASSISTANT_URL: HA_URL}
+    fallback = {CONF_FALLBACK: False, CONF_NOTIFY_ENTITIES: [], CONF_HOME_ASSISTANT_URL: HA_URL}
     assert suggested(result) == fallback
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+    hass.states.async_set(PHONE, STATE_UNAVAILABLE)
+    aioclient_mock.clear_requests()
+    result = await open_connect(hass, aioclient_mock, features())
+    assert suggested(result)[CONF_FALLBACK] is False
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+    hass.states.async_set(PHONE, "unknown")
+    aioclient_mock.clear_requests()
+    result = await open_connect(hass, aioclient_mock, features())
+    assert suggested(result)[CONF_FALLBACK] is True
     hass.config_entries.flow.async_abort(result["flow_id"])
 
     # Vink already has a fallback, and Pleje is of no use or connected
@@ -141,7 +153,12 @@ async def test_form_offers_what_is_useful(
 
     aioclient_mock.clear_requests()
     result = await open_connect(hass, aioclient_mock, features())
-    assert suggested(result) == {**fallback, CONF_CONNECT_PLEJE: True, CONF_PLEJE_REPORTS: True}
+    assert suggested(result) == {
+        **fallback,
+        CONF_FALLBACK: True,
+        CONF_CONNECT_PLEJE: True,
+        CONF_PLEJE_REPORTS: True,
+    }
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
@@ -311,6 +328,7 @@ async def test_replace_another_fallback(
     ("changes", "errors"),
     [
         ({CONF_NOTIFY_ENTITIES: []}, {CONF_NOTIFY_ENTITIES: "notify_entities_missing"}),
+        ({CONF_HOME_ASSISTANT_URL: "http://ha:65536"}, {CONF_HOME_ASSISTANT_URL: "invalid_url"}),
         ({CONF_HOME_ASSISTANT_URL: ""}, {CONF_HOME_ASSISTANT_URL: "invalid_url"}),
         ({CONF_HOME_ASSISTANT_URL: "ha.example.net"}, {CONF_HOME_ASSISTANT_URL: "invalid_url"}),
     ],
@@ -361,7 +379,6 @@ async def test_pleje_errors_come_first(
 async def test_pleje_is_not_connected_twice(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test Pleje disappears from the form once it is connected."""
     add_pleje(hass)
@@ -369,14 +386,106 @@ async def test_pleje_is_not_connected_twice(
 
     async def _answer(method: str, url: Any, data: dict[str, Any]) -> AiohttpClientMockResponse:
         if data["app"] == "pleje":
-            return AiohttpClientMockResponse(method, url, json={**CONNECTED, "gegenseitig": False})
+            return AiohttpClientMockResponse(method, url, json=CONNECTED)
         return AiohttpClientMockResponse(method, url, status=422, json={"fehler": "Kein HA"})
 
     aioclient_mock.post(VERBUND_URL, side_effect=_answer)
     result = await submit(hass, result, WITH_FALLBACK)
     assert result["errors"] == {CONF_HOME_ASSISTANT_URL: "fallback_not_found"}
     assert CONF_CONNECT_PLEJE not in suggested(result)
-    assert "Pleje does not know Vink" in caplog.text
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_empty_ha_with_pleje_app(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Do not require a phone or send the Supervisor address to Docker by default."""
+    add_pleje(
+        hass, data={CONF_URL: "http://abc-pleje:3000", CONF_API_KEY: PLEJE_KEY, "slug": "abc_pleje"}
+    )
+    result = await open_connect(hass, aioclient_mock, features())
+    assert suggested(result)[CONF_CONNECT_PLEJE] is False
+    assert suggested(result)[CONF_FALLBACK] is False
+    aioclient_mock.post(VERBUND_URL, json=CONNECTED)
+    result = await submit(hass, result, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert requests(aioclient_mock, "POST", "/verbund") == [
+        {"app": "home_assistant", "link": EXTERNAL_URL}
+    ]
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+@pytest.mark.parametrize("mutual", [False, "false", None])
+async def test_pleje_one_way_can_be_skipped(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mutual: Any
+) -> None:
+    """Keep the form open if Pleje did not confirm the return path."""
+    add_pleje(hass)
+    result = await open_connect(hass, aioclient_mock, features())
+    aioclient_mock.post(VERBUND_URL, json={**CONNECTED, "gegenseitig": mutual})
+    result = await submit(hass, result, {CONF_CONNECT_PLEJE: True})
+    assert result["errors"] == {CONF_CONNECT_PLEJE: "pleje_one_way_no_reason"}
+    assert CONF_CONNECT_PLEJE in suggested(result)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(VERBUND_URL, json=CONNECTED)
+    result = await submit(hass, result, {CONF_CONNECT_PLEJE: False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.usefixtures("disable_sse")
+@pytest.mark.parametrize("through_options", [False, True])
+async def test_one_way_pleje_says_why(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, through_options: bool
+) -> None:
+    """Test both forms pass on why Pleje does not know Vink."""
+    add_pleje(hass)
+    if through_options:
+        entry = make_entry()
+        await setup_entry(hass, aioclient_mock, entry)
+        manager: Any = hass.config_entries.options
+        menu = await manager.async_init(entry.entry_id)
+        form = await manager.async_configure(menu["flow_id"], {"next_step_id": "connect"})
+    else:
+        manager = hass.config_entries.flow
+        form = await open_connect(hass, aioclient_mock, features())
+    assert form["step_id"] == "connect"
+
+    reason = "Pleje ist schon mit einem anderen Vink verbunden."
+    answer = {**CONNECTED, "gegenseitig": False, "grund": reason}
+    aioclient_mock.post(VERBUND_URL, json=answer)
+    user_input = {CONF_FALLBACK: False, CONF_CONNECT_PLEJE: True}
+    result = await manager.async_configure(form["flow_id"], user_input)
+    assert result["errors"] == {CONF_CONNECT_PLEJE: "pleje_one_way"}
+    assert result["description_placeholders"] == {"reason": reason}
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_empty_ha_retries_pleje_return_path(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Retry Docker pairing without enabling a fallback or changing reports."""
+    add_pleje(hass)
+    result = await open_connect(hass, aioclient_mock, features())
+    attempts: list[dict[str, Any]] = []
+
+    async def _answer(method: str, url: Any, data: dict[str, Any]) -> AiohttpClientMockResponse:
+        attempts.append(data)
+        return AiohttpClientMockResponse(
+            method, url, json={**CONNECTED, "gegenseitig": len(attempts) > 1}
+        )
+
+    aioclient_mock.post(VERBUND_URL, side_effect=_answer)
+    result = await submit(hass, result, {CONF_PLEJE_REPORTS: False})
+    assert result["errors"] == {CONF_CONNECT_PLEJE: "pleje_one_way_no_reason"}
+    assert suggested(result)[CONF_PLEJE_REPORTS] is False
+    assert suggested(result)[CONF_FALLBACK] is False
+    assert len(attempts) == 1
+    result = await submit(hass, result, suggested(result))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [body["app"] for body in attempts] == ["pleje", "pleje", "home_assistant"]
+    assert attempts[0] == attempts[1]
+    assert attempts[1]["melden"] is False
+    assert "ersatz_url" not in attempts[2]
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
@@ -384,26 +493,47 @@ async def test_choose_between_two_pleje_servers(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """Test the user decides which Pleje belongs to this Vink."""
-    first = add_pleje(hass, "Pleje (Zuhause)")
-    second = add_pleje(
+    old = add_pleje(hass, "Pleje (Zuhause)")
+    new = add_pleje(
         hass,
         "Pleje (Ferienhaus)",
         data={CONF_URL: "http://pleje2.example.net", CONF_API_KEY: "pleje_2"},
     )
     result = await open_connect(hass, aioclient_mock, features())
-    assert suggested(result)[CONF_PLEJE_ENTRY] == first.entry_id
+    assert suggested(result)[CONF_PLEJE_ENTRY] == new.entry_id
 
     aioclient_mock.post(VERBUND_URL, json=CONNECTED)
     result = await submit(
         hass,
         result,
-        {CONF_FALLBACK: False, CONF_CONNECT_PLEJE: True, CONF_PLEJE_ENTRY: second.entry_id},
+        {CONF_FALLBACK: False, CONF_CONNECT_PLEJE: True, CONF_PLEJE_ENTRY: old.entry_id},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     body = requests(aioclient_mock, "POST", "/verbund")[0]
-    assert body["url"] == "http://pleje2.example.net"
-    assert body["schluessel"] == "pleje_2"
+    assert body["url"] == old.data[CONF_URL]
+    assert body["schluessel"] == old.data[CONF_API_KEY]
     assert body["melden"] is True
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_a_reinstalled_pleje_is_the_one_to_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Test an entry whose key was rejected is not offered.
+
+    After a reinstallation it stays loaded until Home Assistant restarts, right next
+    to the entry that works, and both have the same name.
+    """
+    add_pleje(hass, "Pleje")
+    gone = add_pleje(hass, "Pleje", data={CONF_URL: "http://pleje", CONF_API_KEY: "pleje_gone"})
+    with patch.object(
+        type(gone),
+        "async_get_active_flows",
+        lambda entry, _hass, sources: ["flow"] if entry is gone and "reauth" in sources else [],
+    ):
+        result = await open_connect(hass, aioclient_mock, features())
+    # One is left, so there is nothing to choose from
+    assert CONF_PLEJE_ENTRY not in suggested(result)
 
 
 @pytest.mark.usefixtures("disable_sse")

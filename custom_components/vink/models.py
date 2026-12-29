@@ -262,6 +262,25 @@ class VinkSilenceResult(VinkModel):
 
 
 @dataclass(frozen=True, slots=True)
+class VinkConnectResult:
+    """Response from POST /api/v1/verbund."""
+
+    # Whether the other app knows Vink now as well
+    gegenseitig: bool
+    # Why it does not, unknown to servers that do not tell
+    grund: str | None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> VinkConnectResult:
+        """Parse what became of a new connection."""
+        reason = data.get("grund")
+        return cls(
+            gegenseitig=data.get("gegenseitig") is True,
+            grund=reason.strip() or None if isinstance(reason, str) else None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class VinkSseEvent:
     """Single Server-Sent Event from GET /api/v1/ereignisse."""
 

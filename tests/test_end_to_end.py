@@ -477,8 +477,8 @@ async def test_vink_does_not_reach_home_assistant(
     fallback = {
         CONF_FALLBACK: True,
         CONF_NOTIFY_ENTITIES: [PHONE],
-        # Something answers there, but it is not the webhook
-        CONF_HOME_ASSISTANT_URL: str(browser.make_url("/other")),
+        # Something answers there, but it is Vink itself
+        CONF_HOME_ASSISTANT_URL: vink_url,
     }
     form = await set_up(hass, browser, vink_url, **fallback)
     assert form["errors"] == {CONF_FALLBACK: "fallback_conflict"}
@@ -486,7 +486,7 @@ async def test_vink_does_not_reach_home_assistant(
         browser, f"flow/{form['flow_id']}", **fallback, **{CONF_REPLACE_FALLBACK: True}
     )
     assert form["errors"] == {CONF_HOME_ASSISTANT_URL: "fallback_not_found"}
-    assert form["description_placeholders"] == {"reason": "HTTP 404"}
+    assert form["description_placeholders"] == {"reason": "HTTP 401"}
     assert vink.connected is None
 
     result = await send(browser, f"flow/{form['flow_id']}", **{CONF_FALLBACK: False})
