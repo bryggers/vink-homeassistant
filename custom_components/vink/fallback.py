@@ -18,10 +18,9 @@ import probatio as vol
 
 from homeassistant.components import webhook
 from homeassistant.components.notify import (
-    ATTR_MESSAGE,
-    ATTR_TITLE,
     DOMAIN as NOTIFY_DOMAIN,
-    SERVICE_SEND_MESSAGE,
+    NotifyService,
+    NotifyServiceArgument,
 )
 from homeassistant.const import ATTR_ENTITY_ID, CONF_WEBHOOK_ID, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
@@ -135,8 +134,8 @@ async def _async_notify_one(hass: HomeAssistant, entity_id: str, title: str, mes
     try:
         await hass.services.async_call(
             NOTIFY_DOMAIN,
-            SERVICE_SEND_MESSAGE,
-            {ATTR_TITLE: title, ATTR_MESSAGE: message},
+            NotifyService.SEND_MESSAGE,
+            {NotifyServiceArgument.TITLE: title, NotifyServiceArgument.MESSAGE: message},
             blocking=True,
             target={ATTR_ENTITY_ID: entity_id},
         )

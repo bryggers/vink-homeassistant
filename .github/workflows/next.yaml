@@ -1,0 +1,34 @@
+name: Next Home Assistant
+
+on:
+  schedule:
+    # A beta is out for a week before each release, from Wednesday on
+    - cron: "47 5 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Pytest with the newest version, betas included
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install the newest Home Assistant
+        run: |
+          pip install --pre "pytest-homeassistant[bluetooth]" pytest-cov
+          # What the conversation integration needs is in its manifest
+          python -c "import json, pathlib, homeassistant as h; print(*json.loads((pathlib.Path(h.__file__).parent / 'components/conversation/manifest.json').read_text())['requirements'], sep='\n')" > conversation.txt
+          pip install -r conversation.txt
+          pip freeze | grep -i "^homeassistant="
+
+      - name: Run tests
+        run: pytest -n auto --no-cov
