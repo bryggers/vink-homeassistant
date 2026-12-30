@@ -412,6 +412,146 @@ async def test_unreachable_vink_and_the_fallback(
     assert caplog.text.count("Vink takes the alarms of Home Assistant again") == 1
 
 
+async def test_alarm_ends_before_vink_is_back(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    phones: list[ServiceCall],
+) -> None:
+    """Test the phones hear that an alarm is over, if Vink has never known about it."""
+    entry = make_entry(options={CONF_NOTIFY_ENTITIES: [PHONE]})
+    await setup_entry(hass, aioclient_mock, entry)
+    await advance(hass, freezer, 2)
+    reject(aioclient_mock)
+
+    for alarm_id, message in (("1", "Tür offen"), ("2", "Strom weg")):
+        await report(hass, message, alarm_id=alarm_id, name="Gefrierschrank")
+    await report(hass, "Filter voll", alarm_id="3", name="Filter", severity="info")
+    await report(hass, "Rauch", alarm_id="4", name="Rauch", severity="critical")
+    await advance(hass, freezer, 60)
+    assert len(phones) == 2
+    phones.clear()
+
+    # Alarms of a kind come together, and nothing about one the phones do not know
+    for name in ("Gefrierschrank", "Filter"):
+        await hass.services.async_call(DOMAIN, "resolve_alarm", {"name": name}, blocking=True)
+    await hass.async_block_till_done()
+    assert [(call.data["title"], call.data["message"]) for call in phones] == [
+        ("Resolved: Gefrierschrank zu warm", "Tür offen\nStrom weg")
+    ]
+    phones.clear()
+
+    # It is not forgotten with a restart
+    await restart(hass, entry)
+    await advance(hass, freezer, timedelta(minutes=3))
+    await hass.services.async_call(DOMAIN, "resolve_alarm", {"alarm_id": "4"}, blocking=True)
+    await hass.async_block_till_done()
+    assert [call.data["message"] for call in phones] == ["Rauch"]
+    phones.clear()
+
+    # Once Vink knows an alarm, Vink says when it is over
+    await report(hass, "Wieder offen", alarm_id="5")
+    await advance(hass, freezer, 60)
+    accept(aioclient_mock)
+    await advance(hass, freezer, timedelta(minutes=5))
+    assert sent(aioclient_mock)[-1] == ["Wieder offen"]
+    phones.clear()
+    await hass.services.async_call(DOMAIN, "resolve_alarm", {"alarm_id": "5"}, blocking=True)
+    await advance(hass, freezer, 60)
+    assert phones == []
+
+
+async def test_phones_hear_the_end_after_a_change(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    phones: list[ServiceCall],
+) -> None:
+    """Test an alarm that gets worse or harmless does not stay on the phones forever."""
+    entry = make_entry(options={CONF_NOTIFY_ENTITIES: [PHONE]})
+    await setup_entry(hass, aioclient_mock, entry)
+    await advance(hass, freezer, 2)
+    reject(aioclient_mock)
+    for alarm_id in ("1", "2"):
+        await report(hass, alarm_id, alarm_id=alarm_id, name=alarm_id, title=alarm_id)
+    await advance(hass, freezer, 60)
+    phones.clear()
+
+    # Worse, but over before the phones ring again
+    await report(hass, "1", alarm_id="1", name="1", title="1", severity="critical")
+    await advance(hass, freezer, 30)
+    # An info is not worth a notification, so this is the end for a phone
+    await report(hass, "2", alarm_id="2", name="2", title="2", severity="info")
+    await hass.services.async_call(DOMAIN, "resolve_alarm", {"alarm_id": "1"}, blocking=True)
+    await advance(hass, freezer, 60)
+    assert sorted(call.data["title"] for call in phones) == ["Resolved: 1", "Resolved: 2"]
+
+
+async def test_phones_that_do_not_take_the_end(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    phones: list[ServiceCall],
+) -> None:
+    """Test it is tried again until a phone knows that an alarm is over."""
+    entry = make_entry(options={CONF_NOTIFY_ENTITIES: [PHONE]})
+    await setup_entry(hass, aioclient_mock, entry)
+    await advance(hass, freezer, 2)
+    reject(aioclient_mock)
+    await report(hass, alarm_id="1")
+    await advance(hass, freezer, 60)
+    phones.clear()
+
+    hass.states.async_set(PHONE, STATE_UNAVAILABLE)
+    await hass.services.async_call(DOMAIN, "resolve_alarm", {"alarm_id": "1"}, blocking=True)
+    await hass.async_block_till_done()
+    assert phones == []
+    hass.states.async_set(PHONE, STATE_UNKNOWN)
+    await advance(hass, freezer, timedelta(minutes=5))
+    assert [call.data["title"] for call in phones] == ["Resolved: Gefrierschrank zu warm"]
+    await advance(hass, freezer, timedelta(minutes=5))
+    assert len(phones) == 1
+
+
+async def test_alarm_ends_while_a_phone_is_told(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test the end never comes before the alarm, and not at all without it."""
+    entry = make_entry(options={CONF_NOTIFY_ENTITIES: [PHONE]})
+    await setup_entry(hass, aioclient_mock, entry)
+    await advance(hass, freezer, 2)
+    reject(aioclient_mock)
+    told: list[str] = []
+    works = True
+
+    async def slow_phone(
+        _hass: HomeAssistant, _entity_ids: list[str], title: str, message: str
+    ) -> bool:
+        if not title.startswith("Resolved"):
+            # Both end while the phone gets the first one
+            for alarm_id in ("1", "2"):
+                await hass.services.async_call(
+                    DOMAIN, "resolve_alarm", {"alarm_id": alarm_id}, blocking=True
+                )
+            await asyncio.sleep(0)
+        told.append(f"{title}: {message}")
+        return works
+
+    with patch("custom_components.vink.reporter.async_notify", slow_phone):
+        for alarm_id in ("1", "2"):
+            await report(hass, alarm_id, alarm_id=alarm_id, name=alarm_id)
+        await advance(hass, freezer, 60)
+        assert told == ["Gefrierschrank zu warm: 1", "Resolved: Gefrierschrank zu warm: 1"]
+
+        told.clear()
+        works = False
+        await report(hass, "1", alarm_id="1", name="1")
+        await advance(hass, freezer, 60)
+        assert told == ["Gefrierschrank zu warm: 1"]
+
+
 @pytest.mark.parametrize(
     ("options", "severity"),
     [({}, "critical"), ({CONF_NOTIFY_ENTITIES: [PHONE]}, "info")],

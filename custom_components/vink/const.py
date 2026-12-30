@@ -13,10 +13,12 @@ APP_VINK: Final = "vink"
 # Scope ("bereich") an API key needs for everything this integration does
 SCOPE_HOUSEHOLD: Final = "haushalt"
 
+# Sensors first: Home Assistant writes the states in this order. An automation that
+# starts with a binary sensor then finds the matching list, not the one from before.
 PLATFORMS: Final[list[Platform]] = [
+    Platform.SENSOR,
     Platform.BINARY_SENSOR,
     Platform.EVENT,
-    Platform.SENSOR,
     Platform.SWITCH,
 ]
 

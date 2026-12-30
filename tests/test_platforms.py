@@ -9,7 +9,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.vink.const import CONF_MAINTENANCE_MINUTES, DOMAIN
+from custom_components.vink.const import CONF_MAINTENANCE_MINUTES, DOMAIN, PLATFORMS
 from custom_components.vink.models import VinkSseEvent
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.const import (
@@ -20,6 +20,7 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    Platform,
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -69,6 +70,11 @@ async def switch(hass: HomeAssistant, service: str) -> None:
     await hass.services.async_call(
         SWITCH_DOMAIN, service, target={ATTR_ENTITY_ID: SWITCH}, blocking=True
     )
+
+
+def test_sensors_come_first() -> None:
+    """Test sensors know the new values when a binary sensor starts an automation."""
+    assert PLATFORMS.index(Platform.SENSOR) < PLATFORMS.index(Platform.BINARY_SENSOR)
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")

@@ -94,6 +94,12 @@ class VinkReporter:
         self._waiting: dict[AlarmKey, datetime] = {}
         # Those of them that have been brought to a phone without Vink
         self._notified: set[AlarmKey] = set()
+        # What the phones have heard last about alarms Vink has never heard of. It stays when
+        # an alarm gets worse or better, because they still have to hear that it is over.
+        self._told: dict[AlarmKey, ReportedAlarm] = {}
+        # Those of them that are over, until a phone has taken that
+        self._over: list[ReportedAlarm] = []
+        self._notify_lock = asyncio.Lock()
 
         self._running = False
         self._stopped = False
@@ -127,6 +133,8 @@ class VinkReporter:
                 self._waiting[alarm.key] = dt_util.utcnow()
             if notified:
                 self._notified.add(alarm.key)
+            if data.get("told", notified):
+                self._told[alarm.key] = alarm
 
         self._entry.async_on_unload(self.async_stop)
         self._async_follow_entities()
@@ -203,6 +211,7 @@ class VinkReporter:
                     **alarm.to_dict(),
                     "waiting": key in self._waiting,
                     "notified": key in self._notified,
+                    "told": key in self._told,
                 }
                 for key, alarm in self._alarms.items()
             ]
@@ -305,6 +314,8 @@ class VinkReporter:
             # With other labels it is another alarm for Vink
             self._waiting[alarm.key] = dt_util.utcnow()
             self._notified.discard(alarm.key)
+            if alarm.severity not in URGENT_SEVERITIES:
+                self._async_end_on_phones(alarm.key)
 
     @callback
     def _async_drop(self, key: AlarmKey) -> None:
@@ -312,6 +323,13 @@ class VinkReporter:
         del self._alarms[key]
         self._waiting.pop(key, None)
         self._notified.discard(key)
+        self._async_end_on_phones(key)
+
+    @callback
+    def _async_end_on_phones(self, key: AlarmKey) -> None:
+        """Remember to say that an alarm is over, if only the phones know about it."""
+        if (alarm := self._told.pop(key, None)) is not None:
+            self._over.append(alarm)
 
     @callback
     def _async_changed(self) -> None:
@@ -320,6 +338,8 @@ class VinkReporter:
         self._async_save()
         self._async_schedule_send(REPORT_DELAY.total_seconds())
         self._async_schedule_fallback()
+        if self._over:
+            self._async_run(self._async_notify_over())
 
     @callback
     def _async_save(self) -> None:
@@ -336,6 +356,9 @@ class VinkReporter:
     @callback
     def _async_tick(self, _now: datetime) -> None:
         """Ask all sources again."""
+        if self._over:
+            # No phone has taken it the last time
+            self._async_run(self._async_notify_over())
         self._async_drop_expired()
         self._async_run(self._async_check(*self._sources))
 
@@ -465,6 +488,7 @@ class VinkReporter:
         if delivered:
             for key in delivered:
                 del self._waiting[key]
+                self._told.pop(key, None)
             self._notified -= delivered
             self._async_save()
             self._async_schedule_fallback()
@@ -522,24 +546,59 @@ class VinkReporter:
                 alarm = self._alarms[key]
                 overdue[alarm.name].append(alarm)
         texts = get_texts(self._hass)
-        for alarms in overdue.values():
-            keys = {alarm.key for alarm in alarms}
-            # First of all, so that nothing can lead to a second notification
-            self._notified |= keys
-            self._async_save()
-            message = compose_message(
-                texts, ((alarm.labels, alarm.annotations) for alarm in alarms)
-            )
-            if not await async_notify(
-                self._hass, self._notify_entities, alarms[0].summary, message
-            ):
-                # Nobody knows about them yet, so they have to wait once more
-                self._notified -= keys
-                for key in keys & self._waiting.keys():
-                    self._waiting[key] = dt_util.utcnow()
+        for group in overdue.values():
+            async with self._notify_lock:
+                # Some may be over since the phones took the ones before
+                alarms = [alarm for alarm in group if self._alarms.get(alarm.key) is alarm]
+                if not alarms:
+                    continue
+                keys = {alarm.key for alarm in alarms}
+                # First of all, so that nothing can lead to a second notification
+                self._notified |= keys
+                before = {key: self._told[key] for key in keys & self._told.keys()}
+                self._told.update({alarm.key: alarm for alarm in alarms})
+                self._async_save()
+                message = compose_message(
+                    texts, ((alarm.labels, alarm.annotations) for alarm in alarms)
+                )
+                if not await async_notify(
+                    self._hass, self._notify_entities, alarms[0].summary, message
+                ):
+                    # Nobody knows about them yet, so they have to wait once more
+                    self._notified -= keys
+                    self._over = [alarm for alarm in self._over if alarm not in alarms]
+                    for key in keys:
+                        self._told.pop(key, None)
+                    for key, alarm in before.items():
+                        if key in self._alarms:
+                            self._told[key] = alarm
+                        else:
+                            self._over.append(alarm)
+                    for key in keys & self._waiting.keys():
+                        self._waiting[key] = dt_util.utcnow()
         self._notified &= self._alarms.keys()
         self._async_save()
         self._async_schedule_fallback()
+
+    async def _async_notify_over(self) -> None:
+        """Tell the phones that alarms are over which Vink has never heard of."""
+        async with self._notify_lock:
+            over: defaultdict[str, list[ReportedAlarm]] = defaultdict(list)
+            for alarm in self._over:
+                over[alarm.name].append(alarm)
+            self._over = []
+            if not self._notify_entities:
+                return
+            texts = get_texts(self._hass)
+            for alarms in over.values():
+                if not await async_notify(
+                    self._hass,
+                    self._notify_entities,
+                    texts.resolved.format(title=alarms[0].summary),
+                    compose_message(texts, ((alarm.labels, alarm.annotations) for alarm in alarms)),
+                ):
+                    # The next check tries it again
+                    self._over += alarms
 
     @callback
     def async_get_statistics(self) -> dict[str, Any]:

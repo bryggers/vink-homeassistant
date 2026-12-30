@@ -86,9 +86,11 @@ A restart neither starts nor ends an alarm. Home Assistant remembers what it has
 
 ### If Vink cannot be reached
 
-Home Assistant keeps the alarms and tries again. If you have chosen phones for the fallback, every new critical alarm and every new warning goes to them after a minute, once. When Vink is back, it gets the complete list and reports what is new to it, so you may hear about the same alarm a second time.
+Home Assistant keeps the alarms and tries again. If you have chosen phones for the fallback, every new critical alarm and every new warning goes to them after a minute, once. After a start of Home Assistant, that minute begins when the three minutes are over. If the alarm ends before Vink is back, they hear about that too. When Vink is back, it gets the complete list and reports what is new to it, so you may hear about the same alarm a second time.
 
 This is also why the entry in Home Assistant loads even if Vink does not answer.
+
+The notifications on the phones have a title and a text, but no severity, and a tap does not open the alarm.
 
 ## Entities
 
@@ -238,7 +240,7 @@ For a bug report, download the diagnostics from the menu of the integration. The
 
 ## Removal
 
-Delete the entry under **Settings > Devices & services > Vink**. This resolves all alarms Home Assistant has reported, and tells Vink to forget the webhook. If Vink cannot be reached at that moment, disconnect Home Assistant there by hand. Then remove **Vink** in the Marketplace, or delete the folder `custom_components/vink`, and restart Home Assistant.
+Delete the entry under **Settings > Devices & services > Vink**. This resolves all alarms Home Assistant has reported, and tells Vink to forget the webhook. If Vink cannot be reached at that moment, disconnect Home Assistant there by hand under **Apps**, and revoke its key under **Einstellungen › Schlüssel**. Only then the alarms it has reported end. Then remove **Vink** in the Marketplace, or delete the folder `custom_components/vink`, and restart Home Assistant.
 
 A connection between Vink and Pleje stays, because both talk to each other directly. You can disconnect them in either app.
 
