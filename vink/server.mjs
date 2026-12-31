@@ -94,7 +94,11 @@ async function start() {
     }
     await firstAccount(handle, options);
     const origin = process.env.ORIGIN && new URL(process.env.ORIGIN);
+    const internal = process.env.EIGENE_ADRESSE && new URL(process.env.EIGENE_ADRESSE);
     const server = createServer((req, res) => {
+        // Die Apps sprechen intern direkt mit der API, auch bei fester Browser-Adresse.
+        if (internal && req.headers.host === internal.host && !req.headers.cookie && !req.headers.origin &&
+            /^\/api\/v1\/[a-zA-Z0-9_/-]+(?:\?|$)/.test(req.url)) return handle(req, res);
         // „Weboberfläche öffnen“ zeigt auf den lokalen Port, auch mit HTTPS.
         if (origin && req.url !== '/gesundheit' &&
             (req.headers.host !== origin.host ||

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
@@ -12,6 +12,80 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const root = resolve(import.meta.dirname, '..');
 const source = process.env.APP_DIR || resolve(root, '../vink/app');
 const database = root + '/vink/rootfs/usr/local/bin/database';
+
+test('Dienste dürfen den Datenordner durchqueren, private Dateien bleiben geschützt', t => {
+    const dir = mkdtempSync('/tmp/vink-start-');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(dir + '/data', { mode: 0o700 });
+    writeFileSync(dir + '/data/options.json', '{}', { mode: 0o644 });
+    writeFileSync(dir + '/data/privat', '', { mode: 0o600 });
+    // Ohne Root laufen alle Schritte mit der eigenen Gruppe. Vor PostgreSQL anhalten.
+    const run = readFileSync(root + '/vink/rootfs/etc/s6-overlay/s6-rc.d/postgres/run', 'utf8')
+        .replace(/\/data\b/g, dir + '/data').replaceAll('/run/postgresql', dir + '/socket')
+        .replace(/^chown .*$/gm, '').replace(/^chgrp \S+/gm, 'chgrp ' + process.getgid())
+        .split('exec su-exec')[0];
+    const mode = path => statSync(dir + '/data' + path).mode & 0o777;
+    execFileSync('sh', ['-eu'], { input: run });
+    assert.equal(mode(''), 0o710);
+    for (const path of ['/options.json', '/privat']) assert.equal(mode(path), 0o600);
+    for (const path of ['/database', '/push']) assert.equal(mode(path), 0o700);
+});
+
+test('Webdienst nennt den internen Hostnamen und Port des Supervisors', t => {
+    const dir = mkdtempSync('/tmp/vink-web-');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const run = readFileSync(root + '/vink/rootfs/etc/s6-overlay/s6-rc.d/web/run', 'utf8')
+        .replace('cd /app', 'cd ' + dir).replace('/data/options.json', '/dev/null');
+    writeFileSync(dir + '/hostname', '#!/bin/sh\necho local-vink\n', { mode: 0o700 });
+    writeFileSync(dir + '/su-exec', '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o700 });
+    writeFileSync(dir + '/node', '#!/bin/sh\necho "$EIGENE_ADRESSE"\n', { mode: 0o700 });
+    const output = execFileSync('sh', ['-eu'], {
+        input: run.replace('/usr/local/bin/database prepare', 'true'), env: { PATH: dir + ':/usr/bin:/bin' }
+    });
+    assert.equal(output.toString().trim(), 'http://local-vink:3000');
+});
+
+test('Feste Adresse lässt interne API-Aufrufe zu und leitet Browser weiter', { timeout: 10000 }, async t => {
+    const dir = mkdtempSync('/tmp/vink-proxy-');
+    let web;
+    t.after(async () => {
+        await stop(web, 'SIGKILL');
+        rmSync(dir, { recursive: true, force: true });
+    });
+    symlinkSync(source + '/node_modules', dir + '/node_modules');
+    copyFileSync(root + '/vink/server.mjs', dir + '/server.mjs');
+    mkdirSync(dir + '/src/lib/server/db', { recursive: true });
+    writeFileSync(dir + '/src/lib/server/db/migrate.ts', '');
+    mkdirSync(dir + '/build');
+    writeFileSync(dir + '/build/handler.js', `
+        export function handler(req, res) {
+            if (req.url === '/einrichten') return res.writeHead(303, { location: '/anmelden' }).end();
+            res.writeHead(200).end();
+        }
+    `);
+    const host = 'local-vink:3000';
+    const socket = createServer().listen(0, '127.0.0.1');
+    await once(socket, 'listening');
+    const port = socket.address().port;
+    socket.close();
+    web = spawn(process.execPath, ['server.mjs'], {
+        cwd: dir, env: { HOST: '127.0.0.1', PORT: String(port), PUSH_DIR: dir, EIGENE_ADRESSE: 'http://' + host }
+    });
+    web.stdin.end(JSON.stringify({ origin: 'https://vink.example.org' }));
+    await Promise.race([once(web.stdout, 'data'), once(web, 'exit').then(() => assert.fail('Start fehlgeschlagen'))]);
+    const status = (path, headers = { host }) => new Promise((resolve, reject) => {
+        request({ hostname: '127.0.0.1', port, path, headers }, res => {
+            res.resume();
+            resolve(res.statusCode);
+        }).on('error', reject).end();
+    });
+    assert.equal(await status('/api/v1/anklopfen?von=test'), 200);
+    assert.equal(await status('/api/v1/info', { host: 'fremd:3000' }), 302);
+    assert.equal(await status('/api/v1/info', { host, cookie: 'probe=1' }), 302);
+    assert.equal(await status('/api/v1/info', { host, origin: 'https://example.org' }), 302);
+    assert.equal(await status('/api/v1/../anmelden'), 302);
+    assert.equal(await status('/anmelden'), 302);
+});
 
 async function stop(child, signal) {
     if (!child || child.exitCode !== null || child.signalCode) return;

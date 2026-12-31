@@ -1,7 +1,8 @@
 #!/command/with-contenv sh
 set -eu
 cd /app
-su-exec postgres env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database prepare
-exec su-exec vink env -i PATH="$PATH" TZ="${TZ:-Europe/Berlin}" NODE_ENV=production \
+su-exec postgres:appdata env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database prepare
+exec su-exec vink:appdata env -i PATH="$PATH" TZ="${TZ:-Europe/Berlin}" NODE_ENV=production \
+    EIGENE_ADRESSE="http://$(hostname):3000" \
     DATABASE_URL='postgres://vink@localhost/vink?host=/run/postgresql' BODY_SIZE_LIMIT=4M \
     node server.mjs < /data/options.json

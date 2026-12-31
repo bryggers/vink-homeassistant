@@ -1,5 +1,10 @@
 #!/command/with-contenv sh
 set -eu
+# Nur die Dienste dürfen /data durchqueren. Die Konfiguration liest root.
+chmod 600 /data/options.json
+chgrp appdata /data
+chmod 710 /data
+umask 077
 mkdir -p /data/database /run/postgresql /data/push
 chown postgres:postgres /data/database /run/postgresql
 chmod 700 /data/database
@@ -7,4 +12,4 @@ chmod 755 /run/postgresql
 chown vink:vink /data/push
 chmod 700 /data/push
 
-exec su-exec postgres env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database start
+exec su-exec postgres:appdata env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database start
