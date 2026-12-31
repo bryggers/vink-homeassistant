@@ -4,11 +4,21 @@
 
 <h1 align="center">Vink for Home Assistant</h1>
 
-[Vink](https://github.com/bryggers/vink) is a self-hosted app that brings alarms to your phone, shows what is wrong right now, silences alarms, and keeps a history. This integration connects it with Home Assistant in both directions.
+[Vink](https://github.com/bryggers/vink) is a self-hosted app that brings alarms to your phone, shows what is wrong right now, silences alarms, and keeps a history. The app runs Vink on Home Assistant OS. The optional integration connects Vink with Home Assistant in both directions.
 
 [Deutsche Kurzfassung](#deutsch)
 
-## What you can do with it
+## Vink als App installieren
+
+[![Vink in Home Assistant installieren](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=fd31855b_vink&repository_url=https%3A%2F%2Fgithub.com%2Fbryggers%2Fvink-homeassistant)
+
+Öffne alternativ **Einstellungen › Apps › App-Store**. Wähle im Menü **Repositorys**, füge `https://github.com/bryggers/vink-homeassistant` hinzu und installiere **Vink**. Home Assistant baut die App auf deinem Gerät. Das kann einige Minuten dauern.
+
+Lege vor dem Start unter **Konfiguration** den Benutzernamen und das Passwort für das erste Konto fest. Starte Vink, tippe auf **Weboberfläche öffnen** und melde dich an. Leere danach das Passwortfeld in der App-Konfiguration. Für Alarme aus Home Assistant brauchst du zusätzlich die Integration.
+
+[Schritt für Schritt vom ersten Konto bis zur Meldung aufs Handy](vink/DOCS.md)
+
+## What you can do with the integration
 
 - Let Home Assistant report problems to Vink: water, smoke, low batteries, devices that are offline, and whatever your automations find. This works without Prometheus or Alertmanager.
 - React to alarms, for example with a red light when something critical happens.
@@ -18,14 +28,14 @@
 
 Changes in Vink arrive in Home Assistant right away through a live connection. If that is interrupted, the integration asks Vink every five minutes instead.
 
-## Requirements
+## Integration requirements
 
 - Home Assistant 2026.12 or newer
 - Vink 0.3 or newer
 - An API key for it, created in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
 <!-- ha-marketplace:exclude-start -->
-## Installation
+## Install the integration
 
 ### With the Marketplace
 
@@ -253,11 +263,15 @@ ruff check . && ruff format --check . && mypy
 pytest -n auto --cov
 ```
 
+Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprogrammen im Suchpfad sowie den gebauten [Server 0.6.4](https://github.com/bryggers/vink/tree/v0.6.4/app) mit seinen Abhängigkeiten. Führe `node --test tests/app.mjs` als normaler Benutzer aus. Standardmäßig liegt der Server unter `../vink/app`. Mit `APP_DIR` kannst du einen anderen absoluten Pfad angeben. Der Test legt eine eigene Datenbank im temporären Verzeichnis an.
+
 ## Deutsch
 
 [Vink](https://github.com/bryggers/vink) ist eine selbst gehostete App, die Alarme aufs Handy bringt, anzeigt, was gerade nicht stimmt, Alarme stummschaltet und sie im Verlauf behält. Diese Integration verbindet sie in beide Richtungen mit Home Assistant, komplett mit deutscher Oberfläche.
 
-**Einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
+**App:** [Vink auf Home Assistant OS installieren](#vink-als-app-installieren). Läuft Vink schon auf einem eigenen Server, reicht die Integration.
+
+**Integration einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
 
 **Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Läuft Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
 

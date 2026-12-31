@@ -1,0 +1,52 @@
+# Vink in Home Assistant OS
+
+Vink sammelt Alarme und meldet sie auf dem Handy. Die App bringt ihre eigene Datenbank mit. Damit Home Assistant selbst Alarme meldet, richte danach die Integration ein.
+
+Unter HTTP geht dein Passwort unverschlüsselt durchs Heimnetz. Sind dort fremde Geräte, richte vor der Anmeldung [HTTPS](#https-und-mitteilungen) ein.
+
+## Das erste Konto anlegen
+
+1. Öffne in Home Assistant **Einstellungen › Apps › Vink › Konfiguration**.
+2. Wähle einen Benutzernamen mit 2 bis 40 Zeichen und ein eigenes Passwort mit mindestens 10 Zeichen. Erlaubt sind im Namen Buchstaben, Ziffern, Punkt, Binde- und Unterstrich. Speichere beides.
+3. Schalte **Beim Booten starten** ein und tippe auf **Starten**. Vink legt das Konto an, bevor jemand die Seite öffnen kann.
+4. Tippe auf **Weboberfläche öffnen** und melde dich mit diesem Konto an.
+5. Leere danach das Passwortfeld in der App-Konfiguration von Home Assistant und speichere. Bis dahin steht das Passwort auch in den Einstellungen und in Sicherungen. Dein Konto bleibt erhalten. Das Passwort änderst du in Vink unter **Einstellungen › Profil**.
+
+## Alarme aus Home Assistant
+
+1. Öffne in Vink **Einstellungen › Schlüssel**, lege einen Schlüssel an und wähle unter **Wofür** den Eintrag **Home Assistant**. Kopiere den Schlüssel.
+2. Öffne in Home Assistant **Einstellungen › Marketplace › Über Link hinzufügen**. Gib `https://github.com/bryggers/vink-homeassistant` ein und installiere die Integration **Vink**. Starte Home Assistant neu, wenn es dich dazu auffordert.
+3. Wähle unter **Einstellungen › Geräte & Dienste › Integration hinzufügen** den Eintrag **Vink**. Gib die Adresse ein, unter der Home Assistant Vink erreicht, etwa `http://192.168.1.20:3300`, und füge den Schlüssel ein. Bei einer festen Adresse gilt diese auch hier.
+4. Ist noch kein Handy mit der Home-Assistant-App verbunden, lass den Ersatzweg aus. Wähle unter **Konfigurieren › Was Home Assistant meldet** zum Beispiel schwache Batterien oder einen Wassermelder. Nach einem Neustart wartet Home Assistant drei Minuten, bis die Geräte wieder da sind.
+
+Verlass dich bei Rauch und Wasser auch auf den Melder selbst.
+
+## HTTPS und Mitteilungen
+
+Der Knopf öffnet Vink im Heimnetz in einem eigenen Tab. Verwendest du Home Assistant von unterwegs, funktioniert die lokale Adresse dort nur über eine Verbindung ins Heimnetz. **Gib Port 3300 nicht im Router frei.**
+
+Für Mitteilungen braucht dein Handy eine eigene HTTPS-Adresse für Vink. Die HTTPS-Adresse von Home Assistant gilt nur für Home Assistant.
+
+1. Richte auf deinem Reverse-Proxy einen Namen mit gültigem Zertifikat ein, etwa `vink.example.org`. Der Name muss im Heimnetz auf den Proxy zeigen. Für ein Zertifikat ohne offenen Router-Port eignet sich die [DNS-Prüfung mit Caddy](https://caddyserver.com/docs/automatic-https#dns-challenge).
+2. Leite den Namen an den Rechner mit Home Assistant weiter. Ersetze in diesem Beispiel für Caddy die Adresse und den Namen durch deine eigenen.
+
+   ```
+   vink.example.org {
+       reverse_proxy 192.168.1.20:3300
+   }
+   ```
+
+3. Der Proxy muss den Hostnamen erhalten und `X-Forwarded-Proto` und `X-Forwarded-For` setzen. Caddy macht das selbst. Beschränke den Port im Netz möglichst auf den Proxy. Öffne in der App-Konfiguration die ungenutzten optionalen Einstellungen. Trage unter **Feste Adresse von Vink** die Adresse ein, etwa `https://vink.example.org`. Speichere und starte die App neu.
+4. Öffne die HTTPS-Adresse am Handy. Auf dem iPhone wähle in Safari **Teilen › Zum Home-Bildschirm** und öffne Vink über das neue Symbol. Schalte in den Einstellungen von Vink **Mitteilungen** ein und tippe auf **Probe senden**.
+
+## Sicherung und Wiederherstellung
+
+Wähle unter **Einstellungen › System › Sicherungen** die App **Vink** mit aus. Die Sicherung enthält die Einstellungen, die Datenbank und die Schlüssel für Mitteilungen. Bewahre die Sicherung verschlüsselt auf und lege den Notfallschlüssel getrennt ab.
+
+Stelle die App über dieselbe Seite wieder her und starte sie. Bei einer Sicherung im laufenden Betrieb lädt Vink zuerst die Datenbank aus der Sicherung. Das kann einige Minuten dauern. Melde dich danach neu an. Prüfe bei einer neuen Adresse auch die Mitteilungen.
+
+## Wenn etwas nicht klappt
+
+- **Die App startet nicht.** Öffne den Reiter **Protokoll**. Prüfe die Angaben unter **Konfiguration**. Ist der Port belegt, wähle unter **Netzwerk** einen freien Port und passe gegebenenfalls das Ziel im Proxy an.
+- **Die Seite öffnet sich nicht.** Probiere im Heimnetz die IP-Adresse deines Home-Assistant-Rechners mit Port 3300, etwa `http://192.168.1.20:3300`. Bei einer falschen Weiterleitung leere das Feld **Feste Adresse von Vink** und starte die App neu.
+- **Die Wiederherstellung bricht ab.** Prüfe den freien Speicher und versuche es erneut. Bei einer beschädigten Sicherung wähle eine ältere.

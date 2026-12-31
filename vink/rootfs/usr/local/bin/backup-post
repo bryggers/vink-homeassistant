@@ -1,0 +1,2 @@
+#!/command/with-contenv sh
+exec su-exec postgres env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database post

@@ -1,0 +1,10 @@
+configuration:
+  username:
+    name: Benutzername für das erste Konto
+    description: 2 bis 40 Zeichen. Erlaubt sind Buchstaben, Ziffern, Punkt, Binde- und Unterstrich.
+  password:
+    name: Passwort für das erste Konto
+    description: Mindestens 10 Zeichen. Leere das Feld nach der ersten Anmeldung. Das Passwort änderst du in Vink.
+  origin:
+    name: Feste Adresse von Vink
+    description: Im Heimnetz leer lassen. Bei einem Proxy hier die HTTPS-Adresse eintragen, etwa https://vink.example.org.

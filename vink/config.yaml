@@ -1,0 +1,26 @@
+name: Vink
+version: "0.6.4"
+slug: vink
+description: Alarme aus Home Assistant und anderen Diensten ansehen und aufs Handy bekommen
+url: https://github.com/bryggers/vink-homeassistant
+arch:
+  - aarch64
+  - amd64
+init: false
+timeout: 60
+ports:
+  3000/tcp: 3300
+ports_description:
+  3000/tcp: Weboberfläche im Heimnetz
+webui: "http://[HOST]:[PORT:3000]"
+backup_pre: /usr/local/bin/backup-pre
+backup_post: /usr/local/bin/backup-post
+backup_exclude:
+  - database/local
+options:
+  username: ""
+  password: ""
+schema:
+  username: str?
+  password: password?
+  origin: url?

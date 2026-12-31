@@ -1,0 +1,80 @@
+#!/bin/sh
+# Läuft als postgres. Nur lokale Betriebssystemkonten kommen an den Socket.
+set -eu
+umask 077
+# s6 startet beide Dienste direkt nacheinander. Selbst das Verzeichnis
+# für die Datenbank kann beim ersten Aufruf noch fehlen.
+if [ "$1" = prepare ]; then
+    for i in $(seq 1 600); do
+        if psql -XqAt -d postgres -c 'SELECT 1' >/dev/null 2>&1; then break; fi
+        sleep 1
+    done
+fi
+cd "${DATA_DIR:-/data/database}"
+export PGDATABASE=vink
+case "$1" in
+    start)
+        # Supervisor lässt „local“ bei der Sicherung weg. Ein liegen gebliebener
+        # Dump neben der laufenden Datenbank darf nie neuere Daten ersetzen.
+        if [ ! -f local ] && [ -f pg/postmaster.pid ] && [ ! -d original ] && [ ! -f cold ]; then
+            if [ ! -s backup.dump ]; then
+                echo "Die Sicherung der laufenden Datenbank fehlt. Stelle eine vollständige Sicherung wieder her." >&2
+                exit 1
+            fi
+            mv pg original
+        fi
+        if [ ! -d pg ]; then
+            if [ ! -d original ] && { [ -e backup.dump ] || [ -e local ]; }; then
+                echo "Der Datenordner fehlt. Stelle die App aus einer vollständigen Sicherung wieder her." >&2
+                exit 1
+            fi
+            temp=$(mktemp -d ./init.XXXXXXXX)
+            initdb -D "$temp" --encoding=UTF8 --locale=C --locale-provider=builtin --builtin-locale=C.UTF-8 \
+                --auth-local=peer --auth-host=reject >/dev/null
+            mv "$temp" pg
+            if [ ! -d original ]; then touch local; fi
+        fi
+        if [ ! -f local ] && [ ! -d original ]; then touch cold; fi
+        exec postgres -D "$PWD/pg" -k "$PGHOST" -h '' -c log_error_verbosity=terse \
+            -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0
+        ;;
+    prepare)
+        psql -Xq -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+SELECT 'CREATE ROLE vink LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'vink')
+\gexec
+SELECT 'CREATE DATABASE vink OWNER vink' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'vink')
+\gexec
+SQL
+        if [ ! -f local ]; then
+            if [ -d original ]; then
+                echo "Lade die Daten aus der Sicherung von Vink."
+                if ! pg_restore --single-transaction --clean --if-exists --no-owner --no-acl \
+                    --role=vink -d vink backup.dump 2>/dev/null; then
+                    echo "Die Datenbank ließ sich nicht laden. Prüfe den freien Speicher und versuche eine andere Sicherung." >&2
+                    exit 1
+                fi
+            fi
+            # Auch eine im Stillstand gesicherte App darf abgemeldete Geräte
+            # nach dem Zurückspielen nicht wieder anmelden.
+            psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'DELETE FROM sitzung' WHERE to_regclass('public.sitzung') IS NOT NULL
+\gexec
+SQL
+            touch local
+            sync
+        fi
+        rm -f backup.dump backup.tmp cold
+        if [ -d original ]; then rm -rf original; fi
+        ;;
+    pre)
+        test -f local
+        pg_dump --format=custom --no-owner --no-acl --file=backup.tmp
+        pg_restore --file=/dev/null backup.tmp
+        mv -f backup.tmp backup.dump
+        sync
+        ;;
+    post)
+        rm -f backup.dump backup.tmp
+        ;;
+    *) exit 2 ;;
+esac

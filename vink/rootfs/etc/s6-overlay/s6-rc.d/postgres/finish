@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$1" != 256 ] && [ "$1" != 0 ]; then
+    echo "Vink konnte nicht weiterlaufen. Prüfe die Meldung davor und starte die App neu." >&2
+    exec /run/s6/basedir/bin/halt
+fi
