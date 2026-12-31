@@ -33,6 +33,8 @@ Mit [Pleje ab 0.5.4](https://github.com/bryggers/pleje-homeassistant) und Vink a
 2. Öffne Pleje in der Seitenleiste von Home Assistant.
 3. Zeigen beide Apps dieselbe zweistellige Zahl, tippe in Pleje auf **Erlauben**. Die Apps tauschen ihre Schlüssel selbst aus. Hast du die Verbindung nicht angefordert oder weichen die Zahlen ab, tippe auf **Nicht erlauben**.
 
+Fehlt Pleje unter **Gefunden**, öffne **Profilbild › Apps** erneut, sobald beide Apps laufen.
+
 Fragt Vink nach einem Schlüssel, aktualisiere beide Apps. Bleibst du bei einer älteren Fassung, lege in Pleje unter **Profilbild › Verbindungen › Schlüssel** einen eigenen Schlüssel für Vink mit der Berechtigung **alles** an. Kopiere ihn in Vink, lass die gefundene Adresse stehen und tippe auf **Verbinden**.
 
 ## HTTPS und Mitteilungen

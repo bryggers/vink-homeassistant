@@ -1,3 +1,7 @@
+## 0.6.7
+
+Fehlt Pleje unter **Profilbild › Apps**, weil es noch startet? Öffne **Apps** erneut, sobald beide Apps laufen. Vink sucht sofort wieder nach Pleje. Du musst keine Minute mehr warten.
+
 ## 0.6.6
 
 Nach dem Trennen erscheint Pleje wieder unter **Gefunden**, ohne dass du die Seite neu öffnen musst. Mit Pleje ab 0.5.5 entfällt auch die falsche Warnung über einen ungültigen Schlüssel.
