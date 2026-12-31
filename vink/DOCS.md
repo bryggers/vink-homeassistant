@@ -27,7 +27,13 @@ Verlass dich bei Rauch und Wasser auch auf den Melder selbst.
 
 ## Pleje auf demselben Gerät
 
-Öffne in Vink **Profilbild › Apps** und wähle unter **Gefunden** die App **Pleje**. Fragt Vink nach einem Schlüssel, öffne Pleje über die Seitenleiste von Home Assistant. Lege unter **Profilbild › Verbindungen › Schlüssel** einen eigenen Schlüssel für Vink mit der Berechtigung **Alles** an. Kopiere ihn in Vink, lass die gefundene Adresse stehen und tippe auf **Verbinden**. Prüfe, ob beide Apps die Verbindung anzeigen.
+Mit [Pleje ab 0.5.4](https://github.com/bryggers/pleje-homeassistant) und Vink ab 0.6.5 brauchst du keinen Schlüssel zu kopieren. Der Pleje-Port kann geschlossen bleiben.
+
+1. Öffne in Vink **Profilbild › Apps**. Tippe unter **Gefunden** bei Pleje auf **Verbinden**.
+2. Öffne Pleje in der Seitenleiste von Home Assistant.
+3. Zeigen beide Apps dieselbe zweistellige Zahl, tippe in Pleje auf **Erlauben**. Die Apps tauschen ihre Schlüssel selbst aus. Hast du die Verbindung nicht angefordert oder weichen die Zahlen ab, tippe auf **Nicht erlauben**.
+
+Fragt Vink nach einem Schlüssel, aktualisiere beide Apps. Bleibst du bei einer älteren Fassung, lege in Pleje unter **Profilbild › Verbindungen › Schlüssel** einen eigenen Schlüssel für Vink mit der Berechtigung **alles** an. Kopiere ihn in Vink, lass die gefundene Adresse stehen und tippe auf **Verbinden**.
 
 ## HTTPS und Mitteilungen
 
