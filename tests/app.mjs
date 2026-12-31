@@ -253,10 +253,26 @@ test('Home Assistant mit PostgreSQL 18', { timeout: 90000 }, async t => {
         assert.equal(sql('SELECT anzeigename FROM benutzer'), 'Neuer');
         assert.equal(sql('SELECT count(*) FROM sitzung'), '0');
     });
+    const pid = readFileSync(pgdata + '/postmaster.pid');
+    await stop(pg, 'SIGINT');
+
+    await t.test('Nach einem Abbruch darf eine alte PID die Sicherung im Stillstand nicht blockieren', () => {
+        rmSync(env.DATA_DIR + '/local');
+        writeFileSync(pgdata + '/postmaster.pid', pid);
+        startDatabase();
+        assert.equal(sql('SELECT anzeigename FROM benutzer'), 'Neuer');
+    });
     await stop(pg, 'SIGINT');
 
     env.DATA_DIR = backup;
     const dump = readFileSync(backup + '/backup.dump');
+    await t.test('Eine Sicherung im Betrieb ohne Dump darf keine unvollständigen Daten laden', () => {
+        rmSync(backup + '/backup.dump');
+        const result = spawnSync(database, ['start'], { env, timeout: 5000 });
+        assert.equal(result.status, 1);
+        assert.match(String(result.stderr), /Sicherung der laufenden Datenbank fehlt/);
+        writeFileSync(backup + '/backup.dump', dump);
+    });
     await t.test('Beschädigter Dump stoppt die Einrichtung und lässt einen neuen Versuch zu', () => {
         writeFileSync(backup + '/backup.dump', 'unvollständig');
         assert.throws(startDatabase, /Sicherung/);
