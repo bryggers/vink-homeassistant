@@ -12,6 +12,10 @@ Unter HTTP geht dein Passwort unverschlüsselt durchs Heimnetz. Sind dort fremde
 4. Tippe auf **Benutzeroberfläche öffnen** und melde dich mit diesem Konto an.
 5. Leere danach das Passwortfeld in der App-Konfiguration von Home Assistant und tippe auf **Speichern**. Bestätige **Neu starten**. Bis dahin steht das Passwort auch in den Einstellungen und in Sicherungen. Dein Konto bleibt erhalten. Das Passwort änderst du in Vink unter **Einstellungen › Profil**.
 
+**Wechsel vom lokalen Testpaket**
+
+Sichere die lokale App und stoppe sie, bevor du die GitHub-App startest. Beide nutzen im Heimnetz Port 3300. Home Assistant legt für die GitHub-App eine eigene Datenbank an. Konten, Schlüssel und Alarmverlauf werden beim Wechsel nicht automatisch übertragen.
+
 ## Alarme aus Home Assistant
 
 1. Öffne in Vink **Einstellungen › Schlüssel**, lege einen Schlüssel an und wähle unter **Wofür** den Eintrag **Home Assistant**. Kopiere den Schlüssel.
@@ -20,6 +24,10 @@ Unter HTTP geht dein Passwort unverschlüsselt durchs Heimnetz. Sind dort fremde
 4. Ist noch kein Handy mit der Home-Assistant-App verbunden, lass den Ersatzweg aus. Wähle unter **Konfigurieren › Was Home Assistant meldet** zum Beispiel schwache Batterien oder einen Wassermelder. Nach einem Neustart wartet Home Assistant drei Minuten, bis die Geräte wieder da sind.
 
 Verlass dich bei Rauch und Wasser auch auf den Melder selbst.
+
+## Pleje auf demselben Gerät
+
+Öffne in Vink **Profilbild › Apps** und wähle unter **Gefunden** die App **Pleje**. Fragt Vink nach einem Schlüssel, öffne Pleje über die Seitenleiste von Home Assistant. Lege unter **Profilbild › Verbindungen › Schlüssel** einen eigenen Schlüssel für Vink mit der Berechtigung **Alles** an. Kopiere ihn in Vink, lass die gefundene Adresse stehen und tippe auf **Verbinden**. Prüfe, ob beide Apps die Verbindung anzeigen.
 
 ## HTTPS und Mitteilungen
 
@@ -41,7 +49,7 @@ Für Mitteilungen braucht dein Handy eine eigene HTTPS-Adresse für Vink. Die HT
 
 ## Sicherung und Wiederherstellung
 
-Wähle unter **Einstellungen › System › Sicherungen** die App **Vink** mit aus. Die Sicherung enthält die Einstellungen, die Datenbank und die Schlüssel für Mitteilungen. Bewahre die Sicherung verschlüsselt auf und lege den Notfallschlüssel getrennt ab.
+Wähle unter **Einstellungen › System › Backups** die App **Vink** mit aus. Die Sicherung enthält die Einstellungen, die Datenbank und die Schlüssel für Mitteilungen. Bewahre die Sicherung verschlüsselt auf und lege den Notfallschlüssel getrennt ab.
 
 Stelle die App über dieselbe Seite wieder her. Wenn sie danach noch gestoppt ist, tippe unter **Info** auf **Starten**. Bei einer Sicherung im laufenden Betrieb lädt Vink zuerst die Datenbank aus der Sicherung. Das kann einige Minuten dauern. Melde dich danach neu an. Prüfe bei einer neuen Adresse auch die Mitteilungen.
 

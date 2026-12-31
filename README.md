@@ -10,14 +10,15 @@
 
 ## Vink als App installieren
 
-So installierst du das lokale Testpaket:
+[![Vink in Home Assistant öffnen](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=fd31855b_vink&repository_url=https%3A%2F%2Fgithub.com%2Fbryggers%2Fvink-homeassistant)
 
-1. Öffne **Einstellungen › Apps › App installieren**. Installiere **Samba share**, falls die App fehlt. Lege unter **Konfiguration** ein eigenes Passwort fest. Für diesen Schritt genügt unter **Enabled Shares** die Freigabe `local_apps`. Speichere und tippe unter **Info** auf **Starten**.
-2. Öffne am Computer im Heimnetz die Freigabe. Unter Windows gib im Explorer `\\homeassistant.local\local_apps` ein. Auf dem Mac wähle im Finder **Gehe zu › Mit Server verbinden** und gib `smb://homeassistant.local/local_apps` ein. Falls der Name nicht funktioniert, ersetze `homeassistant.local` durch die IP-Adresse von Home Assistant. Melde dich mit den Zugangsdaten von Samba share an.
-3. Entpacke das Testpaket. Kopiere den Ordner `vink` in die Freigabe. Die Datei `config.yaml` liegt direkt in diesem Ordner. Wenn du Samba share nur dafür brauchst, kannst du die App jetzt stoppen.
-4. Öffne wieder **Einstellungen › Apps › App installieren**. Wähle im Menü **Nach Updates suchen**. Tippe unter **Local apps** auf **Vink**, dann auf **Installieren**. Home Assistant baut die App auf deinem Gerät. Das kann einige Minuten dauern.
+1. Bestätige die Adresse von Home Assistant und tippe auf **Hinzufügen**. Wähle **Installieren**. Home Assistant baut die App auf deinem Gerät. Das kann einige Minuten dauern.
+2. Öffne **Konfiguration**. Wähle einen Benutzernamen und ein Passwort mit mindestens zehn Zeichen. Tippe auf **Speichern**, dann auf **Info › Starten**.
+3. Wähle **Benutzeroberfläche öffnen** und melde dich an. Leere danach das Passwortfeld in der App-Konfiguration, speichere und bestätige **Neu starten**. Dein Konto bleibt erhalten.
 
-Lege unter **Konfiguration** den Benutzernamen und das Passwort für das erste Konto fest. Tippe auf **Speichern**, dann auf **Info › Starten**. Wähle **Benutzeroberfläche öffnen** und melde dich an. Leere danach das Passwortfeld in der App-Konfiguration, speichere und bestätige **Neu starten**. Für Alarme aus Home Assistant brauchst du zusätzlich die Integration.
+Falls der Link nicht funktioniert, füge unter **Einstellungen › Apps › App installieren › Menü › Repositorys** die Adresse `https://github.com/bryggers/vink-homeassistant` hinzu und wähle **Vink**.
+
+Für Alarme aus Home Assistant brauchst du zusätzlich die Integration. Wenn Vink bereits auf einem anderen Rechner läuft, genügt die Integration.
 
 [Schritt für Schritt vom ersten Konto bis zur Meldung aufs Handy](vink/DOCS.md)
 
@@ -71,7 +72,7 @@ The next step offers two connections. Choose the connections you want. On a new 
 - **If Vink reaches no phone, Home Assistant reports the alarm.** Choose one or more phones with the Home Assistant app. Vink then sends such alarms to a webhook of Home Assistant, which turns them into notifications. For that, Vink needs an address at which it reaches Home Assistant, and tries it out right away. Home Assistant also uses these phones on its own, see [If Vink cannot be reached](#if-vink-cannot-be-reached).
 - **Connect Vink and Pleje with each other.** This is offered if the [Pleje integration](https://github.com/bryggers/pleje-homeassistant) is set up here as well. Vink then shows with an alarm which battery the device needs, and whether there is one in stock. If you like, Pleje reports overdue maintenance to Vink.
 
-If Pleje runs as a Home Assistant app, its Supervisor hostname is usually private to Home Assistant. Make sure that connection is not ticked here. In the configuration of the Pleje app, turn on **Show disabled ports** under **Network** and publish `3000/tcp` on an unused LAN port such as `3100`. Then connect it from **Vink > Apps > Pleje** using the Home Assistant host’s LAN address and that port. Use a separate Pleje API key. A sidebar link is not an API address. [Step-by-step instructions in German](https://github.com/bryggers/vink/blob/main/docs/verbindungen.md).
+If both apps run on the same Home Assistant OS device, connect Pleje directly in **Vink > Apps** using its internal address. If Vink runs elsewhere and Pleje runs as a Home Assistant app, its Supervisor hostname is usually private to Home Assistant. Make sure that connection is not ticked here. In the configuration of the Pleje app, turn on **Show disabled ports** under **Network** and publish `3000/tcp` on an unused LAN port such as `3100`. Then connect it from **Vink > Apps > Pleje** using the Home Assistant host’s LAN address and that port. Use a separate Pleje API key. A sidebar link is not an API address. [Step-by-step instructions in German](https://github.com/bryggers/vink/blob/main/docs/verbindungen.md).
 
 ### Settings
 
@@ -266,7 +267,7 @@ ruff check . && ruff format --check . && mypy
 pytest -n auto --cov
 ```
 
-Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprogrammen im Suchpfad sowie den gebauten [Server 0.6.4](https://github.com/bryggers/vink/tree/v0.6.4/app) mit seinen Abhängigkeiten. Führe `node --test tests/app.mjs` als normaler Benutzer aus. Standardmäßig liegt der Server unter `../vink/app`. Mit `APP_DIR` kannst du einen anderen absoluten Pfad angeben. Der Test legt eine eigene Datenbank im temporären Verzeichnis an.
+Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprogrammen im Suchpfad sowie den gebauten [Server 0.6.5](https://github.com/bryggers/vink/tree/v0.6.5/app) mit seinen Abhängigkeiten. Führe `node --test tests/app.mjs` als normaler Benutzer aus. Standardmäßig liegt der Server unter `../vink/app`. Mit `APP_DIR` kannst du einen anderen absoluten Pfad angeben. Der Test legt eine eigene Datenbank im temporären Verzeichnis an.
 
 ## Deutsch
 
@@ -276,7 +277,7 @@ Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprog
 
 **Integration einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
 
-**Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Läuft Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
+**Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Laufen beide Apps auf demselben Gerät, verbinde sie in Vink unter **Apps** über die interne Adresse von Pleje. Läuft nur Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
 
 **Home Assistant meldet an Vink:** Automationen melden Alarme mit der Aktion „Alarm melden“ und beenden sie mit „Alarm beheben“. Unter **Konfigurieren > Was Home Assistant meldet** kommen auf Wunsch ausgewählte Binärsensoren, schwache Batterien, Geräte ohne Verbindung und Reparaturen dazu. Ein Neustart löst nichts aus und beendet nichts: Gesendet wird erst drei Minuten nach dem Start.
 

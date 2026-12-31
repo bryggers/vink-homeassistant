@@ -1,0 +1,30 @@
+name: Vink für Home Assistant OS prüfen
+on:
+  push:
+    branches: [main]
+    paths: ['vink/**', 'tests/app.mjs', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['vink/**', 'tests/app.mjs', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: App mit dem veröffentlichten Vink-Server bauen
+        run: docker build --build-arg BUILD_ARCH=amd64 -t vink:probe vink
+      - name: Einrichtung, Anmeldung und Sicherung prüfen
+        run: |
+          docker run --rm --entrypoint node --user vink -e APP_DIR=/app \
+            -v "$PWD:/probe:ro" -w /probe vink:probe --test tests/app.mjs

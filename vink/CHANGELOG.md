@@ -1,8 +1,7 @@
-## Unveröffentlicht
+## 0.6.5
 
-- Vink startet nach dem Zurückspielen einer Sicherung in Home Assistant OS wieder. Datenbank und Schlüssel bleiben privat.
-- Vink startet auch mit einem privaten Datenordner. Die App gibt ihre interne Adresse beim Verbinden an.
+- Installiere Vink direkt über das Repository in Home Assistant OS. Lege vor dem Start unter **Konfiguration** das erste Konto an.
+- Wähle beim ersten Öffnen, welche App Alarme schicken soll. Vink findet Pleje auf demselben Gerät.
+- Eine Sicherung der App enthält die Datenbank und die Schlüssel für Mitteilungen. Nach dem Wiederherstellen meldest du dich neu an.
 
-## 0.6.4
-
-- Vink läuft als eigene App in Home Assistant OS. Die Datenbank und die Schlüssel für Mitteilungen sind in der Sicherung der App enthalten.
+Die Integration für Alarme aus Home Assistant hat eine eigene Versionsnummer. Sie bleibt auf 0.1.2.
