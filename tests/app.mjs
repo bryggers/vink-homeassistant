@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, copyFileSync, existsSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
@@ -13,22 +13,58 @@ const root = resolve(import.meta.dirname, '..');
 const source = process.env.APP_DIR || resolve(root, '../vink/app');
 const database = root + '/vink/rootfs/usr/local/bin/database';
 
+function vorbereiten(dir) {
+    // Ohne Root laufen alle Schritte mit der eigenen Gruppe. Vor PostgreSQL anhalten.
+    const run = readFileSync(root + '/vink/rootfs/etc/s6-overlay/s6-rc.d/postgres/run', 'utf8')
+        .replace(/\/data\b/g, dir + '/data').replaceAll('/run/postgresql', dir + '/socket')
+        .replace(/^[ \t]*chown .*$/gm, '').replace(/^chgrp \S+/gm, 'chgrp ' + process.getgid())
+        .split('exec su-exec')[0];
+    execFileSync('sh', ['-eu'], { input: run });
+}
+
 test('Dienste dürfen den Datenordner durchqueren, private Dateien bleiben geschützt', t => {
     const dir = mkdtempSync('/tmp/vink-start-');
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     mkdirSync(dir + '/data', { mode: 0o700 });
     writeFileSync(dir + '/data/options.json', '{}', { mode: 0o644 });
     writeFileSync(dir + '/data/privat', '', { mode: 0o600 });
-    // Ohne Root laufen alle Schritte mit der eigenen Gruppe. Vor PostgreSQL anhalten.
-    const run = readFileSync(root + '/vink/rootfs/etc/s6-overlay/s6-rc.d/postgres/run', 'utf8')
-        .replace(/\/data\b/g, dir + '/data').replaceAll('/run/postgresql', dir + '/socket')
-        .replace(/^chown .*$/gm, '').replace(/^chgrp \S+/gm, 'chgrp ' + process.getgid())
-        .split('exec su-exec')[0];
+    vorbereiten(dir);
     const mode = path => statSync(dir + '/data' + path).mode & 0o777;
-    execFileSync('sh', ['-eu'], { input: run });
     assert.equal(mode(''), 0o710);
     for (const path of ['/options.json', '/privat']) assert.equal(mode(path), 0o600);
     for (const path of ['/database', '/push']) assert.equal(mode(path), 0o700);
+});
+
+test('Nach dem HAOS-Import sind Datenbankdateien und Schlüssel wieder privat', t => {
+    const dir = mkdtempSync('/tmp/vink-restore-');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const data = dir + '/data';
+    mkdirSync(data + '/database/pg/base', { recursive: true });
+    mkdirSync(data + '/push');
+    const paths = ['/database/pg/base/123', '/database/backup.dump', '/push/vapid.json'];
+    writeFileSync(data + '/options.json', '{}');
+    for (const path of paths) writeFileSync(data + path, 'Test', { mode: 0o644 });
+    vorbereiten(dir);
+    for (const path of paths) {
+        assert.equal(statSync(data + path).mode & 0o777, 0o600, path);
+        assert.equal(readFileSync(data + path, 'utf8'), 'Test');
+    }
+    assert.equal(statSync(data + '/database/pg/base').mode & 0o777, 0o700);
+});
+
+test('Ein unzugänglicher Datenordner gilt nicht als Sicherung im Stillstand', { skip: process.getuid() === 0 }, t => {
+    const dir = mkdtempSync('/tmp/vink-restore-');
+    mkdirSync(dir + '/pg', { mode: 0o600 });
+    t.after(() => {
+        chmodSync(dir + '/pg', 0o700);
+        rmSync(dir, { recursive: true, force: true });
+    });
+    const result = spawnSync(database, ['start'], {
+        env: { PATH: process.env.PATH, PGHOST: dir, DATA_DIR: dir }, timeout: 5000
+    });
+    assert.equal(existsSync(dir + '/cold'), false);
+    assert.equal(result.status, 1);
+    assert.match(String(result.stderr), /Zugriffsrechte/);
 });
 
 test('Webdienst nennt den internen Hostnamen und Port des Supervisors', t => {

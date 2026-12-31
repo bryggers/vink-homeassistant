@@ -14,6 +14,10 @@ cd "${DATA_DIR:-/data/database}"
 export PGDATABASE=vink
 case "$1" in
     start)
+        if [ -d pg ] && [ ! -x pg ]; then
+            echo "Der Datenbankdienst kann den Datenordner nicht öffnen. Prüfe die Zugriffsrechte auf /data/database/pg." >&2
+            exit 1
+        fi
         # Supervisor lässt „local“ bei der Sicherung weg. Ein liegen gebliebener
         # Dump neben der laufenden Datenbank darf nie neuere Daten ersetzen.
         if [ ! -f local ] && [ -f pg/postmaster.pid ] && [ ! -d original ] && [ ! -f cold ]; then

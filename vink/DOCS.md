@@ -7,10 +7,10 @@ Unter HTTP geht dein Passwort unverschlüsselt durchs Heimnetz. Sind dort fremde
 ## Das erste Konto anlegen
 
 1. Öffne in Home Assistant **Einstellungen › Apps › Vink › Konfiguration**.
-2. Wähle einen Benutzernamen mit 2 bis 40 Zeichen und ein eigenes Passwort mit mindestens 10 Zeichen. Erlaubt sind im Namen Buchstaben, Ziffern, Punkt, Binde- und Unterstrich. Speichere beides.
-3. Schalte **Beim Booten starten** ein und tippe auf **Starten**. Vink legt das Konto an, bevor jemand die Seite öffnen kann.
-4. Tippe auf **Weboberfläche öffnen** und melde dich mit diesem Konto an.
-5. Leere danach das Passwortfeld in der App-Konfiguration von Home Assistant und speichere. Bis dahin steht das Passwort auch in den Einstellungen und in Sicherungen. Dein Konto bleibt erhalten. Das Passwort änderst du in Vink unter **Einstellungen › Profil**.
+2. Wähle einen Benutzernamen mit 2 bis 40 Zeichen und ein eigenes Passwort mit mindestens 10 Zeichen. Erlaubt sind im Namen Buchstaben, Ziffern, Punkt, Binde- und Unterstrich. Tippe auf **Speichern**.
+3. Wechsle zu **Info**. Lass **Beim Systemstart starten** an und tippe auf **Starten**. Vink legt das Konto an, bevor jemand die Seite öffnen kann.
+4. Tippe auf **Benutzeroberfläche öffnen** und melde dich mit diesem Konto an.
+5. Leere danach das Passwortfeld in der App-Konfiguration von Home Assistant und tippe auf **Speichern**. Bestätige **Neu starten**. Bis dahin steht das Passwort auch in den Einstellungen und in Sicherungen. Dein Konto bleibt erhalten. Das Passwort änderst du in Vink unter **Einstellungen › Profil**.
 
 ## Alarme aus Home Assistant
 
@@ -43,7 +43,7 @@ Für Mitteilungen braucht dein Handy eine eigene HTTPS-Adresse für Vink. Die HT
 
 Wähle unter **Einstellungen › System › Sicherungen** die App **Vink** mit aus. Die Sicherung enthält die Einstellungen, die Datenbank und die Schlüssel für Mitteilungen. Bewahre die Sicherung verschlüsselt auf und lege den Notfallschlüssel getrennt ab.
 
-Stelle die App über dieselbe Seite wieder her und starte sie. Bei einer Sicherung im laufenden Betrieb lädt Vink zuerst die Datenbank aus der Sicherung. Das kann einige Minuten dauern. Melde dich danach neu an. Prüfe bei einer neuen Adresse auch die Mitteilungen.
+Stelle die App über dieselbe Seite wieder her. Wenn sie danach noch gestoppt ist, tippe unter **Info** auf **Starten**. Bei einer Sicherung im laufenden Betrieb lädt Vink zuerst die Datenbank aus der Sicherung. Das kann einige Minuten dauern. Melde dich danach neu an. Prüfe bei einer neuen Adresse auch die Mitteilungen.
 
 ## Wenn etwas nicht klappt
 

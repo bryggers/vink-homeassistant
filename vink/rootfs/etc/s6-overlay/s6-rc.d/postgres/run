@@ -12,4 +12,13 @@ chmod 755 /run/postgresql
 chown vink:vink /data/push
 chmod 700 /data/push
 
+# Beim Zurückspielen setzt der Supervisor die Eigentümer auf root.
+# Die Datei „local“ bleibt beim Sichern außen vor.
+if [ ! -f /data/database/local ]; then
+    chown -Rh postgres:postgres /data/database
+    chown -Rh vink:vink /data/push
+    find /data/database /data/push -type d -exec chmod 700 {} +
+    find /data/database /data/push -type f -exec chmod 600 {} +
+fi
+
 exec su-exec postgres:appdata env -i PATH="$PATH" PGHOST=/run/postgresql /usr/local/bin/database start
