@@ -12,7 +12,8 @@ WORKDIR /app
 COPY --from=upstream /app/ /app/
 COPY server.mjs ./
 COPY rootfs/ /
-RUN chmod 755 /usr/local/bin/backup-* /usr/local/bin/database \
+RUN chmod 644 /app/server.mjs \
+    && chmod 755 /etc /usr /usr/local /usr/local/bin /usr/local/bin/backup-* /usr/local/bin/database \
     /etc/s6-overlay/s6-rc.d/postgres/run /etc/s6-overlay/s6-rc.d/postgres/finish \
     /etc/s6-overlay/s6-rc.d/web/run /etc/s6-overlay/s6-rc.d/web/finish
 
