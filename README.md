@@ -269,7 +269,7 @@ ruff check . && ruff format --check . && mypy
 pytest -n auto --cov
 ```
 
-Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprogrammen im Suchpfad sowie den gebauten [Server 0.6.5](https://github.com/bryggers/vink/tree/v0.6.5/app) mit seinen Abhängigkeiten. Führe `node --test tests/app.mjs` als normaler Benutzer aus. Standardmäßig liegt der Server unter `../vink/app`. Mit `APP_DIR` kannst du einen anderen absoluten Pfad angeben. Der Test legt eine eigene Datenbank im temporären Verzeichnis an.
+Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprogrammen im Suchpfad sowie den gebauten [Server 0.6.6](https://github.com/bryggers/vink/tree/v0.6.6/app) mit seinen Abhängigkeiten. Führe `node --test tests/app.mjs` als normaler Benutzer aus. Standardmäßig liegt der Server unter `../vink/app`. Mit `APP_DIR` kannst du einen anderen absoluten Pfad angeben. Der Test legt eine eigene Datenbank im temporären Verzeichnis an.
 
 ## Deutsch
 

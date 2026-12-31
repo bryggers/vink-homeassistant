@@ -1,3 +1,9 @@
+## 0.6.6
+
+Nach dem Trennen erscheint Pleje wieder unter **Gefunden**, ohne dass du die Seite neu öffnen musst. Mit Pleje ab 0.5.5 entfällt auch die falsche Warnung über einen ungültigen Schlüssel.
+
+Zum Verbinden unter **Profilbild › Apps** bei Pleje auf **Verbinden** tippen. Zeigen beide Apps dieselbe Zahl, in Pleje **Erlauben** wählen. Bestehende Verbindungen bleiben erhalten.
+
 ## 0.6.5
 
 - Installiere Vink direkt über das Repository in Home Assistant OS. Lege vor dem Start unter **Konfiguration** das erste Konto an.

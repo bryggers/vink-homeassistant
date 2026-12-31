@@ -1,5 +1,5 @@
 name: Vink
-version: "0.6.5"
+version: "0.6.6"
 slug: vink
 description: Alarme aus Home Assistant und anderen Diensten ansehen und aufs Handy bekommen
 url: https://github.com/bryggers/vink-homeassistant
