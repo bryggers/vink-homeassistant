@@ -85,12 +85,20 @@ from .data import VinkConfigEntry
 from .entity import instance_name
 from .helpers import normalize_url, whole_minutes
 from .models import VinkInfo
+from .pairing import Pairing, PairingError
 
 _LOGGER = logging.getLogger(__name__)
 
 API_KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 USER_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_URL): URL_SELECTOR,
+        vol.Optional(CONF_API_KEY): API_KEY_SELECTOR,
+    }
+)
+
+RECONFIGURE_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_URL): URL_SELECTOR,
         vol.Required(CONF_API_KEY): API_KEY_SELECTOR,
@@ -177,6 +185,8 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
     MINOR_VERSION = 1
 
+    _pairing: Pairing
+
     # Set as soon as the server has been asked who it is
     _info: VinkInfo
     _data: dict[str, Any]
@@ -200,8 +210,11 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             return "redirected_reauth" if self.source == SOURCE_REAUTH else "redirected"
         except VinkApiError:
             return "cannot_connect"
-        except Exception:
-            _LOGGER.exception("Unexpected error while connecting to Vink at %s", url)
+        except Exception as err:
+            # The exception text may contain credentials.
+            _LOGGER.error(  # noqa: TRY400
+                "Unexpected %s while connecting to Vink at %s", type(err).__name__, url
+            )
             return "unknown"
         if self._info.bereich != SCOPE_HOUSEHOLD:
             return "insufficient_scope"
@@ -214,11 +227,9 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
         return None
 
     async def _async_validate_input(
-        self, user_input: dict[str, Any]
+        self, url: str | None, api_key: str
     ) -> tuple[dict[str, str], dict[str, Any]]:
         """Validate address and key, return form errors and the cleaned input."""
-        url = normalize_url(user_input[CONF_URL])
-        api_key = user_input[CONF_API_KEY].strip()
         if url is None:
             return {CONF_URL: "invalid_url"}, {}
         if error := await self._async_validate_connection(url, api_key):
@@ -226,26 +237,72 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
         return {}, {CONF_URL: url, CONF_API_KEY: api_key}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Handle manual configuration by URL and API key."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            errors, self._data = await self._async_validate_input(user_input)
-            if not errors:
-                self._abort_if_unique_id_configured()
-                self._connect = ConnectStep(
-                    self.hass,
-                    self._client(self._data[CONF_URL], self._data[CONF_API_KEY]),
-                    self._info.funktionen,
-                    data={},
-                    options={},
-                )
-                return await self.async_step_connect()
+        """Connect by address, optionally with an existing key."""
+        if user_input is None:
+            return self._show_user(None, {})
+        url = normalize_url(user_input[CONF_URL])
+        if url is None:
+            return self._show_user(None, {CONF_URL: "invalid_url"})
+        if api_key := user_input.get(CONF_API_KEY, "").strip():
+            return await self._async_use_key(url, api_key)
 
+        self._async_abort_entries_match({CONF_URL: url})
+        try:
+            self._pairing = await Pairing.async_start(async_get_clientsession(self.hass), url)
+        except PairingError as err:
+            return self._show_user(url, {"base": str(err)})
+        return await self.async_step_pair()
+
+    async def _async_use_key(self, url: str, api_key: str) -> ConfigFlowResult:
+        """Check both manual and approved keys before continuing setup."""
+        errors, self._data = await self._async_validate_input(url, api_key)
+        if errors:
+            return self._show_user(url, errors)
+        self._abort_if_unique_id_configured()
+        self._connect = ConnectStep(
+            self.hass,
+            self._client(self._data[CONF_URL], self._data[CONF_API_KEY]),
+            self._info.funktionen,
+            data={},
+            options={},
+        )
+        return await self.async_step_connect()
+
+    def _show_user(self, url: str | None, errors: dict[str, str]) -> ConfigFlowResult:
+        """Only suggest the validated address, never the key."""
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                USER_SCHEMA, {CONF_URL: url} if url else None
+            ),
             errors=errors,
             description_placeholders={"example_url": EXAMPLE_URL},
+        )
+
+    async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Wait for the user to confirm the same number in the app."""
+        pairing = self._pairing
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._async_abort_entries_match({CONF_URL: pairing.url})
+            try:
+                api_key = await pairing.async_redeem(async_get_clientsession(self.hass))
+            except PairingError as err:
+                errors["base"] = str(err)
+                if errors["base"] not in ("pair_pending", "pair_rate_limit", "cannot_connect"):
+                    del self._pairing
+                    return self._show_user(pairing.url, errors)
+            else:
+                del self._pairing
+                return await self._async_use_key(pairing.url, api_key)
+
+        return self.async_show_form(
+            step_id="pair",
+            errors=errors,
+            description_placeholders={
+                "user_code": pairing.user_code,
+                "url": f"{pairing.url}/home-assistant?code={pairing.user_code}",
+            },
         )
 
     async def async_step_connect(
@@ -281,7 +338,7 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             errors, data = await self._async_validate_input(
-                {CONF_URL: entry.data[CONF_URL], **user_input}
+                normalize_url(entry.data[CONF_URL]), user_input[CONF_API_KEY].strip()
             )
             if not errors:
                 self._abort_if_unique_id_mismatch(reason="wrong_instance")
@@ -299,9 +356,12 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle reconfiguration of URL and API key."""
         entry = self._get_reconfigure_entry()
+        url = normalize_url((user_input or entry.data)[CONF_URL])
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors, updates = await self._async_validate_input(user_input)
+            errors, updates = await self._async_validate_input(
+                url, user_input[CONF_API_KEY].strip()
+            )
             if not errors:
                 self._abort_if_unique_id_mismatch(reason="wrong_instance")
                 return self.async_update_reload_and_abort(
@@ -311,7 +371,7 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                USER_SCHEMA, user_input or {CONF_URL: entry.data[CONF_URL]}
+                RECONFIGURE_SCHEMA, {CONF_URL: url} if url else None
             ),
             errors=errors,
             description_placeholders={"example_url": EXAMPLE_URL},

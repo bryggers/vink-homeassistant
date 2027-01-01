@@ -36,7 +36,6 @@ Changes in Vink arrive in Home Assistant right away through a live connection. I
 
 - Home Assistant 2026.12 or newer
 - Vink 0.3 or newer
-- An API key for it, created in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
 <!-- ha-marketplace:exclude-start -->
 ## Install the integration
@@ -60,10 +59,13 @@ Copy `custom_components/vink` into the folder `custom_components` of your Home A
 
 Go to **Settings > Devices & services > Add integration**, and select **Vink**.
 
-| Field | |
-|---|---|
-| URL | Address at which Home Assistant reaches Vink, for example `https://vink.example.net` |
-| API key | Starts with `vink_` |
+If you already run Vink on your own server, for example in Docker, you can connect without copying a key.
+
+1. Enter the address Home Assistant uses to reach Vink, for example `https://vink.example.net`. Leave **API key** blank.
+2. Open the link in Home Assistant. If you use a different address in your browser, open Vink there and enter the six-digit number under **Home Assistant**.
+3. Compare the numbers. Only if they match, select **Erlauben** (allow) in Vink. Then continue in Home Assistant. The number expires after five minutes.
+
+If your version of Vink does not support approval, update it or enter an API key starting with `vink_` in step 1. Create it in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
 ### Connections
 
@@ -277,7 +279,11 @@ Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprog
 
 **App:** [Vink auf Home Assistant OS installieren](#vink-als-app-installieren). Läuft Vink schon auf einem eigenen Server, reicht die Integration.
 
-**Integration einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Den Schlüssel dafür legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
+**Integration einrichten:** Unter **Einstellungen > Marketplace** auf **Über Link hinzufügen** tippen, `https://github.com/bryggers/vink-homeassistant` eintragen und **Vink** installieren. Dann unter **Einstellungen > Geräte & Dienste** die Integration **Vink** hinzufügen. Gib die Adresse deines Vink-Servers ein und lass das Schlüsselfeld leer.
+
+Öffne den Link in Home Assistant. Nutzt du im Browser eine andere Adresse, öffne Vink dort und gib unter **Home Assistant** die sechsstellige Zahl ein. Vergleiche die Zahlen. Tippe nur bei gleicher Zahl in Vink auf **Erlauben** und gehe dann in Home Assistant weiter. Die Zahl gilt fünf Minuten.
+
+Bei älteren Versionen kannst du stattdessen einen Schlüssel eingeben. Den legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
 
 **Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Laufen beide Apps auf demselben Gerät, kannst du [Vink und Pleje mit einer Zahl verbinden](vink/DOCS.md#pleje-auf-demselben-gerät). Läuft nur Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
 

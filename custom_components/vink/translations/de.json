@@ -3,15 +3,19 @@
     "step": {
       "user": {
         "title": "Mit Vink verbinden",
-        "description": "Gib die Adresse deines Vink-Servers und einen Schlüssel ein. Den Schlüssel legst du in Vink unter Einstellungen › Schlüssel an, dort bei „Wofür“ „Home Assistant“ wählen.",
+        "description": "Gib die Adresse von Vink ein. Lass das Schlüsselfeld leer, um die Verbindung in Vink zu bestätigen.",
         "data": {
           "url": "Adresse (URL)",
           "api_key": "Schlüssel"
         },
         "data_description": {
           "url": "Adresse, unter der Home Assistant Vink erreicht, zum Beispiel {example_url}",
-          "api_key": "Beginnt mit vink_ und muss in Vink für „Home Assistant“ angelegt sein."
+          "api_key": "Alternativ kannst du in Vink unter Einstellungen › Schlüssel einen Schlüssel anlegen. Wähle bei „Wofür“ die Option „Home Assistant“."
         }
+      },
+      "pair": {
+        "title": "Verbindung in Vink bestätigen",
+        "description": "[Vink öffnen]({url}) und die Zahl mit **{user_code}** vergleichen. Tippe nur bei gleicher Zahl auf **Erlauben**. Gehe dann hier weiter.\n\nÖffnest du Vink im Browser unter einer anderen Adresse, gib dort unter **Home Assistant** die Zahl ein. Sie gilt fünf Minuten."
       },
       "connect": {
         "title": "Vink verbinden",
@@ -78,7 +82,13 @@
       "pleje_failed": "Vink hat die Verbindung mit Pleje nicht angenommen. Nimm das Häkchen weg, um ohne sie weiterzumachen. Vink meldet: {reason}",
       "insufficient_scope": "Dieser Schlüssel darf zu wenig. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
       "not_vink": "Unter dieser Adresse gibt es kein Vink, oder es ist zu alt für diese Integration.",
-      "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll."
+      "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll.",
+      "pair_pending": "Die Bestätigung fehlt noch. Vergleiche die Zahl in Vink und tippe dort auf „Erlauben“. Gehe dann hier weiter.",
+      "pair_expired": "Die Anfrage ist abgelaufen, wurde abgelehnt oder schon verwendet. Lass das Schlüsselfeld leer, um eine neue Zahl anzufordern.",
+      "pair_denied": "Vink konnte keinen Schlüssel erstellen. Prüfe deine Berechtigung und die Anzahl der Schlüssel in Vink.",
+      "pair_rate_limit": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
+      "pair_unsupported": "An dieser Adresse ist keine Bestätigung möglich. Aktualisiere Vink oder gib einen Schlüssel ein.",
+      "pair_invalid": "Die Antwort von Vink ist ungültig. Prüfe die Adresse oder gib einen Schlüssel ein."
     },
     "abort": {
       "already_configured": "Dieser Vink-Server ist schon eingerichtet.",

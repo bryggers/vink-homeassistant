@@ -3,15 +3,19 @@
     "step": {
       "user": {
         "title": "Connect to Vink",
-        "description": "Enter the address of your Vink server and an API key. Create the key in Vink under Einstellungen › Schlüssel (settings, keys), and choose \"Home Assistant\" under \"Wofür\" (what for).",
+        "description": "Enter the address of Vink. Leave the API key blank to approve the connection in Vink.",
         "data": {
           "url": "URL",
           "api_key": "API key"
         },
         "data_description": {
           "url": "Address at which Home Assistant reaches Vink, for example {example_url}",
-          "api_key": "Starts with vink_ and must have been created for \"Home Assistant\" in Vink."
+          "api_key": "Alternatively, create a key in Vink under Einstellungen › Schlüssel. Choose “Home Assistant” under “Wofür”."
         }
+      },
+      "pair": {
+        "title": "Approve the connection in Vink",
+        "description": "[Open Vink]({url}) and compare the number with **{user_code}**. Select **Erlauben** (allow) only if the numbers match. Then continue here.\n\nIf you use a different address in your browser, open Vink there and enter the number under **Home Assistant**. It is valid for five minutes."
       },
       "connect": {
         "title": "Connect Vink",
@@ -78,7 +82,13 @@
       "pleje_failed": "Vink did not accept the connection to Pleje. Untick the box to go on without it. Vink reports: {reason}",
       "insufficient_scope": "This API key may do too little. Use one created for \"Home Assistant\" in Vink.",
       "not_vink": "There is no Vink at this address, or it is too old for this integration.",
-      "unknown": "Unexpected error. The log has the details."
+      "unknown": "Unexpected error. The log has the details.",
+      "pair_pending": "Still waiting for approval. Compare the number in Vink and select “Erlauben” (allow), then continue here.",
+      "pair_expired": "The request expired, was declined or has already been used. Leave the API key blank to request a new number.",
+      "pair_denied": "Vink could not create a key. Check your permissions and the number of keys in Vink.",
+      "pair_rate_limit": "Too many requests. Wait a little and try again.",
+      "pair_unsupported": "Approval is unavailable at this address. Update Vink or enter an API key.",
+      "pair_invalid": "Vink returned an invalid response. Check the address or enter an API key."
     },
     "abort": {
       "already_configured": "This Vink server is already set up.",
