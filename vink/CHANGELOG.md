@@ -1,3 +1,10 @@
+## 0.6.9
+
+Neue Home-Assistant-Zugänge sehen Alarmzahlen, Schwere und Systemstatus und können eigene Alarme melden und beheben. Unter **Einstellungen › Schlüssel** legst du weitere Rechte fest. Bisherige Zugänge behalten ihre Rechte.
+
+- Der Ersatzweg zu Home Assistant überträgt mit Freigabe auch Grafana-Details. Bei Gruppen zählt die Schwere der noch offenen Alarme.
+- Vink erkennt wiederholte Zustellversuche zwölf Stunden lang. Eine verspätete Entwarnung verdeckt keinen neuen Alarm.
+
 ## 0.6.8
 
 - Wenn Vink in Docker läuft, kannst du die Integration ohne Kopieren eines Schlüssels einrichten. Gib die Adresse von Vink ein und lass das Schlüsselfeld leer. Vergleiche die sechsstellige Zahl in beiden Apps und bestätige den Zugriff innerhalb von fünf Minuten.
