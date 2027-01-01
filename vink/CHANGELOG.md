@@ -1,3 +1,7 @@
+## 0.6.8
+
+- Wenn Vink in Docker läuft, kannst du die Integration ohne Kopieren eines Schlüssels einrichten. Gib die Adresse von Vink ein und lass das Schlüsselfeld leer. Vergleiche die sechsstellige Zahl in beiden Apps und bestätige den Zugriff innerhalb von fünf Minuten.
+
 ## 0.6.7
 
 Fehlt Pleje unter **Profilbild › Apps**, weil es noch startet? Öffne **Apps** erneut, sobald beide Apps laufen. Vink sucht sofort wieder nach Pleje. Du musst keine Minute mehr warten.

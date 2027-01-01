@@ -18,9 +18,9 @@ Sichere die lokale App und stoppe sie, bevor du die GitHub-App startest. Beide n
 
 ## Alarme aus Home Assistant
 
-1. Öffne in Vink **Einstellungen › Schlüssel**, lege einen Schlüssel an und wähle unter **Wofür** den Eintrag **Home Assistant**. Kopiere den Schlüssel.
-2. Öffne in Home Assistant **Einstellungen › Marketplace › Über Link hinzufügen**. Gib `https://github.com/bryggers/vink-homeassistant` ein und installiere die Integration **Vink**. Starte Home Assistant neu, wenn es dich dazu auffordert.
-3. Wähle unter **Einstellungen › Geräte & Dienste › Integration hinzufügen** den Eintrag **Vink**. Gib die Adresse ein, unter der Home Assistant Vink erreicht, etwa `http://192.168.1.20:3300`, und füge den Schlüssel ein. Bei einer festen Adresse gilt diese auch hier.
+1. Öffne in Vink **Einstellungen › Apps › Home Assistant › Integration einrichten**. Installiere [Vink im Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=vink-homeassistant&category=integration). Starte Home Assistant neu, falls es dich darum bittet.
+2. Wähle unter **Einstellungen › Geräte & Dienste › Integration hinzufügen** den Eintrag **Vink**. Gib die Adresse ein, unter der Home Assistant Vink erreicht, etwa `http://192.168.1.20:3300`. Lass den Schlüssel leer.
+3. Öffne den Link in Home Assistant. Wenn du die Einrichtung selbst gestartet hast und beide Apps dieselbe Zahl zeigen, tippe in Vink auf **Erlauben**. Bestätige innerhalb von fünf Minuten in Home Assistant.
 4. Ist noch kein Handy mit der Home-Assistant-App verbunden, lass den Ersatzweg aus. Wähle unter **Konfigurieren › Was Home Assistant meldet** zum Beispiel schwache Batterien oder einen Wassermelder. Nach einem Neustart wartet Home Assistant drei Minuten, bis die Geräte wieder da sind.
 
 Verlass dich bei Rauch und Wasser auch auf den Melder selbst.
