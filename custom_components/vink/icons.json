@@ -18,6 +18,21 @@
         "state": {
           "on": "mdi:lan-connect"
         }
+      },
+      "critical_alarm_silenced": {
+        "default": "mdi:bell-off-outline"
+      },
+      "maintenance_includes_critical": {
+        "default": "mdi:shield-off-outline"
+      },
+      "alarm_status_confirmed": {
+        "default": "mdi:check-decagram-outline"
+      },
+      "last_report_success": {
+        "default": "mdi:cloud-check-outline"
+      },
+      "fallback_configured": {
+        "default": "mdi:cellphone-check"
       }
     },
     "event": {
@@ -34,6 +49,33 @@
       },
       "silenced_alarms": {
         "default": "mdi:bell-off-outline"
+      },
+      "open_alarms": {
+        "default": "mdi:bell-outline"
+      },
+      "warnings": {
+        "default": "mdi:alert-outline"
+      },
+      "information": {
+        "default": "mdi:information-outline"
+      },
+      "silenced_critical_alarms": {
+        "default": "mdi:bell-off-outline"
+      },
+      "oldest_open_alarm": {
+        "default": "mdi:clock-alert-outline"
+      },
+      "maintenance_until": {
+        "default": "mdi:wrench-clock"
+      },
+      "next_silence_end": {
+        "default": "mdi:bell-sleep-outline"
+      },
+      "last_confirmed_status": {
+        "default": "mdi:clock-check-outline"
+      },
+      "pending_reports": {
+        "default": "mdi:tray-arrow-up"
       }
     },
     "switch": {

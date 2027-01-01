@@ -22,6 +22,8 @@ class Texts:
     # Per device class of a binary sensor, what it means when it is on
     sensors: dict[str, str]
     sensor: str
+    severities: dict[str, str]
+    open_vink: str
     resolved: str
     more: str
 
@@ -54,6 +56,8 @@ _GERMAN = Texts(
         BinarySensorDeviceClass.WINDOW: "Fenster offen",
     },
     sensor="Sensor meldet Alarm",
+    severities={"critical": "Kritischer Alarm", "warning": "Warnung", "info": "Hinweis"},
+    open_vink="Öffne Vink für Einzelheiten.",
     resolved="Behoben: {title}",
     more="und {count} weitere",
 )
@@ -85,6 +89,8 @@ _ENGLISH = Texts(
         BinarySensorDeviceClass.WINDOW: "Window open",
     },
     sensor="Sensor reports an alarm",
+    severities={"critical": "Critical alarm", "warning": "Warning", "info": "Information"},
+    open_vink="Open Vink for details.",
     resolved="Resolved: {title}",
     more="and {count} more",
 )

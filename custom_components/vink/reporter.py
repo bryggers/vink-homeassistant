@@ -92,6 +92,9 @@ class VinkReporter:
         self._alarms: dict[AlarmKey, ReportedAlarm] = {}
         # Alarms Vink has not taken yet, and since when they wait for that
         self._waiting: dict[AlarmKey, datetime] = {}
+        # Changes awaiting acknowledgement also include edits and resolutions.
+        # The revision prevents a late response from clearing newer changes.
+        self._pending: dict[AlarmKey, int] = {}
         # Those of them that have been brought to a phone without Vink
         self._notified: set[AlarmKey] = set()
         # What the phones have heard last about alarms Vink has never heard of. It stays when
@@ -121,7 +124,14 @@ class VinkReporter:
 
     async def async_start(self) -> None:
         """Take over the list from before, and begin once states can be trusted."""
-        for data in (await self._store.async_load() or {}).get("alarms", []):
+        saved = await self._store.async_load() or {}
+        for pending in saved.get("pending", []):
+            match pending:
+                case [str(source), str(key)]:
+                    self._pending[source, key] = 0
+                case _:
+                    _LOGGER.warning("Ignoring a damaged pending alarm identifier")
+        for data in saved.get("alarms", []):
             try:
                 alarm = ReportedAlarm.from_dict(data)
                 waiting, notified = data["waiting"], data["notified"]
@@ -130,6 +140,7 @@ class VinkReporter:
                 continue
             self._alarms[alarm.key] = alarm
             if waiting:
+                self._pending[alarm.key] = 0
                 self._waiting[alarm.key] = dt_util.utcnow()
             if notified:
                 self._notified.add(alarm.key)
@@ -206,6 +217,7 @@ class VinkReporter:
     def _async_get_data(self) -> dict[str, Any]:
         """Return the list for the storage."""
         return {
+            "pending": list(self._pending),
             "alarms": [
                 {
                     **alarm.to_dict(),
@@ -214,7 +226,7 @@ class VinkReporter:
                     "told": key in self._told,
                 }
                 for key, alarm in self._alarms.items()
-            ]
+            ],
         }
 
     @callback
@@ -230,6 +242,8 @@ class VinkReporter:
     @property
     def _notify_entities(self) -> list[str]:
         """Return the phones to use without Vink."""
+        if not self._coordinator.allows("ersatzweg"):
+            return []
         entity_ids: list[str] = self._entry.options.get(CONF_NOTIFY_ENTITIES, [])
         return entity_ids
 
@@ -309,6 +323,8 @@ class VinkReporter:
     def _async_set(self, alarm: ReportedAlarm) -> None:
         """Put an alarm on the list, in place of the one with the same key."""
         before = self._alarms.get(alarm.key)
+        if alarm != before:
+            self._pending[alarm.key] = self._revision + 1
         self._alarms[alarm.key] = alarm
         if before is None or before.labels != alarm.labels:
             # With other labels it is another alarm for Vink
@@ -320,6 +336,7 @@ class VinkReporter:
     @callback
     def _async_drop(self, key: AlarmKey) -> None:
         """Take an alarm off the list."""
+        self._pending[key] = self._revision + 1
         del self._alarms[key]
         self._waiting.pop(key, None)
         self._notified.discard(key)
@@ -335,6 +352,7 @@ class VinkReporter:
     def _async_changed(self) -> None:
         """Save the list, and send it soon."""
         self._revision += 1
+        self._coordinator.async_update_listeners()
         self._async_save()
         self._async_schedule_send(REPORT_DELAY.total_seconds())
         self._async_schedule_fallback()
@@ -407,9 +425,34 @@ class VinkReporter:
 
     # Sending
 
-    def _connections(self) -> tuple[bool, bool]:
-        """Return whether polling works, and whether there is a live connection."""
-        return self._coordinator.last_update_success, self._coordinator.sse_connected
+    @property
+    def pending_count(self) -> int:
+        """Return the number of alarm changes still to be confirmed."""
+        return len(self._pending)
+
+    @property
+    def last_report_success(self) -> bool | None:
+        """Until the first attempt there is no result."""
+        if self._failing:
+            return False
+        return True if self._sent_revision >= 0 else None
+
+    @property
+    def up_to_date(self) -> bool:
+        """Only a successful transfer of the latest complete list counts."""
+        return (
+            self.last_report_success is True
+            and not self._pending
+            and self._sent_revision == self._revision
+        )
+
+    def _connections(self) -> tuple[bool, bool, bool]:
+        """Return polling, live connection and reporting access for retry decisions."""
+        return (
+            self._coordinator.last_update_success,
+            self._coordinator.sse_connected,
+            self._coordinator.allows("melden"),
+        )
 
     @callback
     def _async_connection_changed(self) -> None:
@@ -449,6 +492,8 @@ class VinkReporter:
         async with self._send_lock:
             if not self._running or self._hass.is_stopping:
                 return False
+            if not self._coordinator.allows("melden"):
+                return False
             revision = self._revision
             alarms = sorted(self._alarms.values(), key=_urgency)
             if len(alarms) > MAX_REPORTED_ALARMS:
@@ -462,6 +507,9 @@ class VinkReporter:
                 )
             except VinkApiError as err:
                 self._async_not_delivered(err)
+                self._coordinator.async_update_listeners()
+                if isinstance(err, VinkScopeError):
+                    await self._coordinator.async_refresh()
                 return False
             self._async_delivered(alarms, revision)
         if self._stopped:
@@ -479,6 +527,18 @@ class VinkReporter:
             _LOGGER.info("Vink takes the alarms of Home Assistant again")
         self._failing = False
         self._sent_revision = revision
+        sent_keys = {alarm.key for alarm in alarms}
+        pending = {
+            key: rev
+            for key, rev in self._pending.items()
+            if rev > revision or (key in self._alarms and key not in sent_keys)
+        }
+        # Alarms displaced by the size limit also need to be sent later.
+        for key in self._alarms.keys() - sent_keys:
+            pending.setdefault(key, revision)
+        changed = self._pending != pending
+        self._pending = pending
+        self._coordinator.async_update_listeners()
         delivered = {
             sent.key
             for sent in alarms
@@ -490,8 +550,9 @@ class VinkReporter:
                 del self._waiting[key]
                 self._told.pop(key, None)
             self._notified -= delivered
-            self._async_save()
             self._async_schedule_fallback()
+        if delivered or changed:
+            self._async_save()
 
     @callback
     def _async_not_delivered(self, err: VinkApiError) -> None:
@@ -499,10 +560,11 @@ class VinkReporter:
         if not self._failing:
             _LOGGER.warning("Vink does not take the alarms of Home Assistant: %s", err)
         self._failing = True
+        # A revoked reporting grant leaves read access intact.
+        if isinstance(err, VinkScopeError):
+            return
         if isinstance(err, VinkAuthError):
-            create_auth_issue(
-                self._hass, self._entry, insufficient_scope=isinstance(err, VinkScopeError)
-            )
+            create_auth_issue(self._hass, self._entry)
             self._entry.async_start_reauth(self._hass)
         elif isinstance(err, VinkConnectionError) and self._revision != self._sent_revision:
             self._async_schedule_send(REPORT_RETRY_DELAY.total_seconds())
@@ -537,7 +599,7 @@ class VinkReporter:
     async def _async_send_or_notify(self) -> None:
         """Try to reach Vink once more, then do without it."""
         await self._async_send()
-        if not self._running or self._hass.is_stopping:
+        if not self._running or self._hass.is_stopping or not self._notify_entities:
             return
         now = dt_util.utcnow()
         overdue: defaultdict[str, list[ReportedAlarm]] = defaultdict(list)
@@ -609,6 +671,7 @@ class VinkReporter:
             "alarms_by_source": Counter(alarm.source for alarm in self._alarms.values()),
             "alarms_by_severity": Counter(alarm.severity for alarm in self._alarms.values()),
             "waiting_count": len(self._waiting),
+            "pending_count": self.pending_count,
             "notified_count": len(self._notified),
-            "last_report_success": not self._failing and self._sent_revision >= 0,
+            "last_report_success": self.last_report_success,
         }

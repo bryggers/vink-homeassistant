@@ -111,7 +111,14 @@ class FakeVink:
         return web.json_response(
             {
                 "jetzt": now(),
-                "zahlen": {"alle": len(alarms), "laut": len(alarms), **counts, "stumm": 0},
+                "zahlen": {
+                    "gilt": True,
+                    "stand_um": now(),
+                    "alle": len(alarms),
+                    "laut": len(alarms),
+                    **counts,
+                    "stumm": 0,
+                },
                 "alarme": [
                     {
                         "id": alarm["id"],
@@ -494,8 +501,9 @@ async def test_vink_does_not_reach_home_assistant(
     assert result["type"] == "create_entry"
     [entry] = hass.config_entries.async_entries(DOMAIN)
     assert entry.state is ConfigEntryState.LOADED
-    # Vink knows that Home Assistant is there, just not as its fallback
-    assert vink.connected is not None
+    # Declining the replacement must leave the other fallback untouched.
+    assert vink.connected is None
+    assert vink.other_fallback
     assert vink.fallback_url is None
     assert phone.received == []
     assert await hass.config_entries.async_unload(entry.entry_id)

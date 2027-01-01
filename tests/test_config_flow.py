@@ -299,6 +299,7 @@ async def test_options_settings(hass: HomeAssistant, aioclient_mock: AiohttpClie
         CONF_BATTERIES: True,
         CONF_MAINTENANCE_MINUTES: 30,
         CONF_POLLING_INTERVAL: 120,
+        "record_details": False,
     }
     assert isinstance(entry.options[CONF_MAINTENANCE_MINUTES], int)
     assert entry.runtime_data.coordinator.update_interval.total_seconds() == 120
@@ -400,3 +401,18 @@ async def test_options_without_vink(
     aioclient_mock.get(INFO_URL, exc=aiohttp.ClientError("down"))
     result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
     assert result["menu_options"] == ["report", "settings"]
+
+
+@pytest.mark.usefixtures("disable_sse")
+async def test_read_only_offers_only_settings(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry, info={**INFO_PAYLOAD, "freigaben": {}})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["menu_options"] == ["settings"]
+    aioclient_mock.mock_calls.clear()
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not aioclient_mock.mock_calls

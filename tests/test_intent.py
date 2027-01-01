@@ -3,6 +3,7 @@
 from typing import Any
 
 import aiohttp
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
@@ -24,8 +25,10 @@ from .conftest import (
     ALARM_WATER,
     API,
     INFO_PAYLOAD,
+    advance,
     alarm,
     alarms_payload,
+    maintenance_payload,
     make_entry,
     mock_standard_endpoints,
     requests,
@@ -102,8 +105,8 @@ async def test_active_alarms(
         ([], "Es gibt gerade keine Alarme.", "There are no alarms right now."),
         (
             [ALARM_BACKUP, {**ALARM_BATTERY, "stumm": True}],
-            "Es gibt gerade keine Alarme. 2 sind stummgeschaltet.",
-            "There are no alarms right now. 2 are silenced.",
+            "2 sind stummgeschaltet.",
+            "2 are silenced.",
         ),
         (
             [ALARM_WATER],
@@ -364,3 +367,179 @@ async def test_sentences_disappear_with_the_last_entry(
     assert await hass.config_entries.async_setup(second.entry_id)
     await hass.async_block_till_done()
     assert await say(hass, question) == ALARMS_DE
+
+
+async def test_muted_critical_is_not_an_all_clear(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        alarme=alarms_payload({**ALARM_WATER, "stumm": True}),
+    )
+    answer = await say(hass, "Gibt es Alarme?")
+    assert "keine Alarme" not in answer
+    assert "kritisch" in answer
+    assert "stummgeschaltet" in answer
+
+
+async def test_unconfirmed_empty_is_not_an_all_clear(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    stale = alarms_payload()
+    stale["zahlen"].update(gilt=False, stand_um=None)
+    await setup_entry(hass, aioclient_mock, mock_config_entry, alarme=stale)
+    assert "nicht bestätigt" in await say(hass, "Gibt es Alarme?")
+
+
+@pytest.mark.parametrize(
+    ("de", "en", "german", "english"),
+    [
+        (
+            "Welche Alarme sind kritisch?",
+            "Which alarms are critical?",
+            "Wasser erkannt",
+            "Wasser erkannt",
+        ),
+        (
+            "Welche Alarme sind stummgeschaltet?",
+            "Which alerts are silenced?",
+            "Backup fehlt",
+            "Backup fehlt",
+        ),
+        (
+            "Wie lange läuft die Wartung noch?",
+            "How much maintenance time is left?",
+            "37 Minuten",
+            "37 minutes",
+        ),
+        (
+            "Sind alle Meldungen übertragen?",
+            "Have all reports been sent?",
+            "noch nicht bestätigt",
+            "yet to confirm",
+        ),
+        ("Ist Vink erreichbar?", "Is Vink reachable?", "gerade bestätigt", "just confirmed"),
+        (
+            "Wann gab es den letzten Alarm?",
+            "When was the last alarm?",
+            "19.12.2026 um 01:13",
+            "2026-12-19 at 01:13",
+        ),
+    ],
+)
+async def test_specific_questions(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    de: str,
+    en: str,
+    german: str,
+    english: str,
+) -> None:
+    freezer.move_to("2026-12-22T01:00:00Z")
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        make_entry(),
+        stumm=maintenance_payload("2026-12-22T01:37:00Z", auch_kritisches=True),
+    )
+    assert german in await say(hass, de)
+    assert english in await say(hass, en, "en")
+
+
+async def test_maintenance_requires_an_unambiguous_target(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    base = "http://vink2.example.net"
+    second = make_entry(unique_id="other", data={"url": base})
+    second.add_to_hass(hass)
+    mock_standard_endpoints(
+        aioclient_mock,
+        base_url=base,
+        info={**INFO_PAYLOAD, "instanz_id": "other", "haushalt_name": "Ferienhaus"},
+    )
+    await setup_entry(hass, aioclient_mock, make_entry())
+    aioclient_mock.post(f"{base}/api/v1/wartung", json=MAINTENANCE)
+    aioclient_mock.delete(f"{base}/api/v1/wartung", json={"beendet": True})
+    for query in (
+        "Starte Wartung in Vink",
+        "Beende Wartung in Vink",
+        "Beende Wartung in Vink im Gartenhaus",
+    ):
+        assert "eindeutigen Haushalt" in await say(hass, query)
+    assert not requests(aioclient_mock, "POST", "/wartung")
+    assert not requests(aioclient_mock, "DELETE", "/wartung")
+    assert "2 Stunden" in await say(hass, "Starte Wartung für zwei Stunden in Vink im Ferienhaus")
+    assert "beendet" in await say(hass, "Beende Wartung in Vink im Ferienhaus")
+    assert [
+        str(url) for _, url, _, _ in aioclient_mock.mock_calls if url.path.endswith("/wartung")
+    ] == [f"{base}/api/v1/wartung"] * 2
+    assert "Wasser" in await say(hass, "Welche Alarme sind kritisch im Ferienhaus?")
+
+
+async def test_only_granted_information_is_spoken(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    await setup_entry(hass, aioclient_mock, make_entry(), info={**INFO_PAYLOAD, "freigaben": {}})
+    response = await say(hass, "Gibt es Alarme?")
+    assert "2 Alarme" in response
+    assert "Keller" not in response
+    assert await say(hass, "Welche Alarme sind kritisch?") == "Ein kritischer Alarm ist offen."
+    assert "Backup" not in await say(hass, "Was ist stummgeschaltet?")
+    assert "Zugriff auf den Alarmverlauf" in await say(hass, "Wann gab es den letzten Alarm?")
+    assert "erlaubt das nicht" in await say(hass, "Beende Wartung in Vink")
+    assert "erlaubt das nicht" in await say(hass, "Sind alle Meldungen übertragen?")
+    assert len(requests(aioclient_mock, "GET", "/alarme")) == 1
+    assert not requests(aioclient_mock, "DELETE", "/wartung")
+
+
+async def test_delivery_question_distinguishes_waiting_from_accepted(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_entry(hass, aioclient_mock, make_entry())
+    await hass.services.async_call(
+        "vink", "report_alarm", {"title": "Test", "message": "Offen"}, blocking=True
+    )
+    assert "wartet" in await say(hass, "Sind alle Meldungen übertragen?")
+    await advance(hass, freezer, 2)
+    assert "übernommen" in await say(hass, "Sind alle Meldungen übertragen?")
+
+
+async def test_status_intent_and_unconfirmed_sources(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    stale = alarms_payload()
+    stale["zahlen"]["gilt"] = False
+    await setup_entry(hass, aioclient_mock, make_entry(), alarme=stale)
+    assert "nicht bestätigt" in await say(hass, "Ist Vink erreichbar?")
+    result = await intent.async_handle(
+        hass, "test", "VinkStatus", {"topic": {"value": "critical"}}, language="de"
+    )
+    assert "nicht bestätigt" in result.speech["plain"]["speech"]
+    assert result.response_type == intent.IntentResponseType.QUERY_ANSWER
+
+
+async def test_status_questions_handle_unavailable_and_empty_history(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-22T01:03:00Z")
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry, alarme=alarms_payload())
+    assert "3 Minuten" in await say(hass, "Ist Vink erreichbar?")
+    assert "keine offenen" in await say(hass, "Welche Alarme sind kritisch?")
+    assert "kein Alarm" in await say(hass, "Was ist stummgeschaltet?")
+    assert "keine Wartung" in await say(hass, "Wie lange läuft die Wartung noch?")
+    assert "keinen Alarm" in await say(hass, "Wann war der letzte Alarm?")
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{API}/alarme", exc=aiohttp.ClientError("offline"))
+    mock_standard_endpoints(aioclient_mock)
+    assert "antwortet gerade nicht" in await say(hass, "Wann war der letzte Alarm?")
+    assert "antwortet gerade nicht" in await say(hass, "Ist Vink erreichbar?")

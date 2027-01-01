@@ -15,7 +15,14 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 
-from .conftest import PHONE, WEBHOOK_ID, make_entry, setup_entry
+from .conftest import (
+    INFO_PAYLOAD,
+    PHONE,
+    WEBHOOK_ID,
+    make_entry,
+    mock_standard_endpoints,
+    setup_entry,
+)
 
 PATH = f"/api/webhook/{WEBHOOK_ID}"
 OTHER_PHONE = "notify.tablet"
@@ -261,4 +268,44 @@ async def test_answering_the_probe_before_there_is_an_entry(
             pass
         assert (await client.post(PATH, json=payload(alert("x")))).status == 503
     assert (await client.post(PATH, json=payload(alert("x")))).status == 200
+    assert phones == []
+
+
+@pytest.mark.parametrize(
+    ("status", "title"), [("firing", "Kritischer Alarm"), ("resolved", "Behoben: Kritischer Alarm")]
+)
+async def test_anonymous_notification_keeps_severity(
+    client: TestClient[Any, Any],
+    phones: list[ServiceCall],
+    status: str,
+    title: str,
+) -> None:
+    data = {
+        "version": "4",
+        "status": status,
+        "commonLabels": {"severity": "critical"},
+        "commonAnnotations": {},
+        "groupLabels": {},
+        "alerts": [{"status": status, "labels": {"severity": "critical"}, "annotations": {}}],
+    }
+    response = await client.post(PATH, json=data)
+    assert response.status == 200
+    assert phones[0].data["title"] == title
+    assert phones[0].data["message"] == "Öffne Vink für Einzelheiten."
+
+
+async def test_revoked_fallback_no_longer_contacts_phones(
+    hass: HomeAssistant,
+    client: TestClient[Any, Any],
+    aioclient_mock: AiohttpClientMocker,
+    phones: list[ServiceCall],
+) -> None:
+    [entry] = hass.config_entries.async_loaded_entries("vink")
+    aioclient_mock.clear_requests()
+    mock_standard_endpoints(
+        aioclient_mock, info={**INFO_PAYLOAD, "freigaben": {"ersatzweg": False}}
+    )
+    await entry.runtime_data.coordinator.async_refresh()
+    response = await client.post(PATH, json=payload(alert("Test")))
+    assert response.status == 403
     assert phones == []

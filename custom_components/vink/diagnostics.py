@@ -3,7 +3,7 @@
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_API_KEY, CONF_WEBHOOK_ID
+from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant
 
 from .const import (
@@ -17,7 +17,7 @@ from .data import VinkConfigEntry
 
 # With the address of the webhook, anybody could make the phones ring
 TO_REDACT: frozenset[str] = frozenset(
-    {CONF_API_KEY, CONF_WEBHOOK_ID, CONF_HOME_ASSISTANT_URL, "haushalt_name"}
+    {CONF_URL, "link", CONF_API_KEY, CONF_WEBHOOK_ID, CONF_HOME_ASSISTANT_URL, "haushalt_name"}
 )
 
 # Phones and sensors are often named after people and rooms

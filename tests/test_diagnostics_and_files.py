@@ -76,6 +76,8 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
     )
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
 
+    assert diagnostics["entry"]["data"]["url"] == REDACTED
+    assert diagnostics["instance"]["link"] == REDACTED
     assert diagnostics["entry"]["data"]["api_key"] == REDACTED
     assert diagnostics["entry"]["data"][CONF_WEBHOOK_ID] == REDACTED
     assert diagnostics["entry"]["data"][CONF_HOME_ASSISTANT_URL] == REDACTED
@@ -97,10 +99,20 @@ async def test_diagnostics(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
         "alarms_by_severity": {"warning": 1},
         "waiting_count": 1,
         "notified_count": 0,
-        "last_report_success": False,
+        "last_report_success": None,
+        "pending_count": 1,
     }
     assert diagnostics["summary"] == {
-        "alarms": {"alle": 3, "laut": 2, "kritisch": 1, "warnung": 1, "info": 0, "stumm": 1},
+        "alarms": {
+            "gilt": True,
+            "stand_um": "2026-12-22T01:00:00.000Z",
+            "alle": 3,
+            "laut": 2,
+            "kritisch": 1,
+            "warnung": 1,
+            "info": 0,
+            "stumm": 1,
+        },
         "alarms_from_home_assistant_count": 1,
         "silences_count": 1,
         "maintenance": False,

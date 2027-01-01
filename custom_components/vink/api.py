@@ -60,7 +60,7 @@ class VinkAuthError(VinkApiError):
 
 
 class VinkScopeError(VinkAuthError):
-    """Raised on HTTP 403 when the API key lacks the 'haushalt' scope."""
+    """Raised on HTTP 403 for a missing scope or individual permission."""
 
 
 class VinkBadRequestError(VinkApiError):

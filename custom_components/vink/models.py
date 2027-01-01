@@ -67,6 +67,13 @@ class VinkInfo:
     # What the API key may do
     bereich: str | None
     funktionen: VinkFeatures
+    freigaben: dict[str, bool] | None
+
+    def allows(self, permission: str) -> bool:
+        """Full household keys predate individual permissions."""
+        return self.bereich == "haushalt" and (
+            self.freigaben is None or self.freigaben.get(permission) is True
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VinkInfo:
@@ -77,6 +84,11 @@ class VinkInfo:
             haushalt_name=_str(data.get("haushalt_name")),
             link=_str(data.get("link")),
             bereich=_str(data.get("bereich")),
+            freigaben=(
+                {key: value is True for key, value in data["freigaben"].items()}
+                if "freigaben" in data
+                else None
+            ),
             funktionen=VinkFeatures.from_dict(data.get("funktionen") or {}),
         )
 
@@ -91,11 +103,22 @@ class VinkCounts(VinkModel):
     warnung: int
     info: int
     stumm: int
+    gilt: bool
+    stand_um: str | None
+
+    @property
+    def confirmed_at(self) -> datetime | None:
+        """Return the last confirmed snapshot, even during a source outage."""
+        return _time(self.stand_um) if self.stand_um else None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VinkCounts:
         """Parse the alarm counters."""
+        if stamp := _str(data.get("stand_um")):
+            _time(stamp)
         return cls(
+            gilt=data.get("gilt") is True,
+            stand_um=_str(data.get("stand_um")),
             alle=int(data["alle"]),
             laut=int(data["laut"]),
             kritisch=int(data["kritisch"]),
@@ -123,9 +146,15 @@ class VinkAlarm(VinkModel):
     link: str | None
     pfad: str | None
 
+    @property
+    def started_at(self) -> datetime:
+        """Return the start in the time zone the server supplied."""
+        return _time(self.beginn)
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VinkAlarm:
         """Parse an alarm from API payload."""
+        _time(str(data["beginn"]))
         return cls(
             id=int(data["id"]),
             name=str(data["name"]),
@@ -159,6 +188,16 @@ class VinkAlarms(VinkModel):
             zahlen=VinkCounts.from_dict(data["zahlen"]),
             alarme=[VinkAlarm.from_dict(alarm) for alarm in data["alarme"]],
         )
+
+    @property
+    def silenced_critical(self) -> int:
+        """Count critical incidents which have stopped notifying."""
+        return sum(a.stumm and a.schwere == "critical" for a in self.alarme)
+
+    @property
+    def oldest(self) -> datetime | None:
+        """Include open incidents even during maintenance."""
+        return min((a.started_at for a in self.alarme), default=None)
 
     @property
     def laute(self) -> list[VinkAlarm]:
@@ -206,6 +245,8 @@ class VinkSilence(VinkModel):
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VinkSilence:
         """Parse a silence."""
+        if stamp := _str(data.get("bis")):
+            _time(stamp)
         return cls(
             id=str(data["id"]),
             titel=_str(data.get("titel")),
@@ -223,6 +264,17 @@ class VinkSilences(VinkModel):
 
     wartung: VinkMaintenance | None
     stumm: list[VinkSilence]
+
+    def next_end(self, now: datetime) -> datetime | None:
+        """Return the next end of an individual or group silence, excluding maintenance."""
+        return min(
+            (
+                end
+                for item in self.stumm
+                if item.bis and not item.wartung and (end := _time(item.bis)) > now
+            ),
+            default=None,
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> VinkSilences:

@@ -60,7 +60,9 @@ from .const import (
     CONF_DEVICES,
     CONF_HOME_ASSISTANT_URL,
     CONF_MAINTENANCE_MINUTES,
+    CONF_PERMISSIONS,
     CONF_POLLING_INTERVAL,
+    CONF_RECORD_DETAILS,
     CONF_REPAIRS,
     CONF_SENSOR_DELAY,
     CONF_SENSORS,
@@ -133,6 +135,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Required(CONF_MAINTENANCE_MINUTES, default=DEFAULT_MAINTENANCE_MINUTES): _number(
             1, whole_minutes(MAX_MAINTENANCE), UnitOfTime.MINUTES
         ),
+        vol.Optional(CONF_RECORD_DETAILS, default=False): BooleanSelector(),
         vol.Required(CONF_POLLING_INTERVAL, default=DEFAULT_POLLING_INTERVAL): _number(
             MIN_POLLING_INTERVAL, MAX_POLLING_INTERVAL, UnitOfTime.SECONDS, step=10
         ),
@@ -234,7 +237,10 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             return {CONF_URL: "invalid_url"}, {}
         if error := await self._async_validate_connection(url, api_key):
             return {"base": error}, {}
-        return {}, {CONF_URL: url, CONF_API_KEY: api_key}
+        data: dict[str, Any] = {CONF_URL: url, CONF_API_KEY: api_key}
+        if self._info.freigaben is not None:
+            data[CONF_PERMISSIONS] = self._info.freigaben
+        return {}, data
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Connect by address, optionally with an existing key."""
@@ -262,10 +268,12 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
         self._connect = ConnectStep(
             self.hass,
             self._client(self._data[CONF_URL], self._data[CONF_API_KEY]),
-            self._info.funktionen,
+            self._info,
             data={},
             options={},
         )
+        if not self._connect.offered:
+            return self.async_create_entry(title=instance_name(self._info), data=self._data)
         return await self.async_step_connect()
 
     def _show_user(self, url: str | None, errors: dict[str, str]) -> ConfigFlowResult:
@@ -342,6 +350,8 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if not errors:
                 self._abort_if_unique_id_mismatch(reason="wrong_instance")
+                if CONF_PERMISSIONS in entry.data:
+                    data[CONF_PERMISSIONS] = self._info.freigaben
                 return self.async_update_reload_and_abort(entry, data_updates=data)
 
         return self.async_show_form(
@@ -364,6 +374,8 @@ class VinkConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             if not errors:
                 self._abort_if_unique_id_mismatch(reason="wrong_instance")
+                if CONF_PERMISSIONS in entry.data:
+                    updates[CONF_PERMISSIONS] = self._info.freigaben
                 return self.async_update_reload_and_abort(
                     entry, title=instance_name(self._info), data_updates=updates
                 )
@@ -407,11 +419,14 @@ class VinkOptionsFlow(OptionsFlowWithReload):
             self._connect = ConnectStep(
                 self.hass,
                 client,
-                info.funktionen,
+                info,
                 data=self.config_entry.data,
                 options=self.config_entry.options,
             )
-            menu.append("connect")
+            if self._connect.offered:
+                menu.append("connect")
+            if not info.allows("melden"):
+                menu.remove("report")
         return self.async_show_menu(step_id="init", menu_options=menu)
 
     async def async_step_report(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

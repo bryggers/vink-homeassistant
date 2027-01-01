@@ -39,6 +39,8 @@ CONF_REPLACE_PLEJE: Final = "replace_pleje"
 
 # Options: general settings
 CONF_MAINTENANCE_MINUTES: Final = "maintenance_minutes"
+CONF_RECORD_DETAILS: Final = "record_details"
+CONF_PERMISSIONS: Final = "permissions"
 CONF_POLLING_INTERVAL: Final = "polling_interval"
 
 DEFAULT_MAINTENANCE_MINUTES: Final = 60
@@ -73,7 +75,8 @@ SSE_HEARTBEAT_TIMEOUT: Final = 60.0
 SSE_RECONNECT_BASE_DELAY: Final = 2.0
 SSE_RECONNECT_MAX_DELAY: Final = 60.0
 SSE_REFRESH_COOLDOWN: Final = 0.5
-POLLING_WHEN_SSE_CONNECTED: Final = timedelta(minutes=30)
+# The stream announces changed alarms, but the upstream source can also fall silent.
+POLLING_WHEN_SSE_CONNECTED: Final = timedelta(minutes=5)
 API_TIMEOUT_SECONDS: Final = 15.0
 # Vink calls the other app back before it answers, so give it more time
 CONNECT_TIMEOUT_SECONDS: Final = 45.0
@@ -116,6 +119,7 @@ MOBILE_APP_DOMAIN: Final = "mobile_app"
 
 # Home Assistant bus event name
 EVENT_VINK: Final = "vink_event"
+PUBLIC_EVENT_FIELDS: Final = frozenset({"art", "schwere", "feuernd", "behoben", "alarm_ids"})
 
 # Severities ("schwere", label "severity"), the worst one first
 SEVERITY_CRITICAL: Final = "critical"
@@ -201,6 +205,7 @@ MAX_SILENCE: Final = timedelta(days=30)
 MAX_MAINTENANCE: Final = timedelta(days=7)
 
 # Assist intents
+INTENT_STATUS: Final = "VinkStatus"
 INTENT_ACTIVE_ALARMS: Final = "VinkActiveAlarms"
 INTENT_START_MAINTENANCE: Final = "VinkStartMaintenance"
 INTENT_END_MAINTENANCE: Final = "VinkEndMaintenance"

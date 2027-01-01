@@ -135,7 +135,7 @@ async def test_form_offers_what_is_useful(
     hass.states.async_set(PHONE, "unknown")
     aioclient_mock.clear_requests()
     result = await open_connect(hass, aioclient_mock, features())
-    assert suggested(result)[CONF_FALLBACK] is True
+    assert suggested(result)[CONF_FALLBACK] is False
     hass.config_entries.flow.async_abort(result["flow_id"])
 
     # Vink already has a fallback, and Pleje is of no use or connected
@@ -155,8 +155,7 @@ async def test_form_offers_what_is_useful(
     result = await open_connect(hass, aioclient_mock, features())
     assert suggested(result) == {
         **fallback,
-        CONF_FALLBACK: True,
-        CONF_CONNECT_PLEJE: True,
+        CONF_CONNECT_PLEJE: False,
         CONF_PLEJE_REPORTS: True,
     }
 
@@ -358,7 +357,7 @@ async def test_pleje_errors_come_first(
     add_pleje(hass)
     result = await open_connect(hass, aioclient_mock, features())
     aioclient_mock.post(VERBUND_URL, status=status, json={"fehler": "Kein Pleje"})
-    result = await submit(hass, result, WITH_FALLBACK)
+    result = await submit(hass, result, {**WITH_FALLBACK, CONF_CONNECT_PLEJE: True})
     assert result["errors"] == {CONF_CONNECT_PLEJE: error}
     assert result["description_placeholders"] == {"reason": "Kein Pleje"}
     assert [body["app"] for body in requests(aioclient_mock, "POST", "/verbund")] == ["pleje"]
@@ -367,7 +366,9 @@ async def test_pleje_errors_come_first(
     aioclient_mock.clear_requests()
     aioclient_mock.post(VERBUND_URL, json=CONNECTED)
     if status == 409:
-        result = await submit(hass, result, {**WITH_FALLBACK, CONF_REPLACE_PLEJE: True})
+        result = await submit(
+            hass, result, {**WITH_FALLBACK, CONF_CONNECT_PLEJE: True, CONF_REPLACE_PLEJE: True}
+        )
         assert requests(aioclient_mock, "POST", "/verbund")[0]["ersetzen"] is True
     else:
         result = await submit(hass, result, {**WITH_FALLBACK, CONF_CONNECT_PLEJE: False})
@@ -390,7 +391,7 @@ async def test_pleje_is_not_connected_twice(
         return AiohttpClientMockResponse(method, url, status=422, json={"fehler": "Kein HA"})
 
     aioclient_mock.post(VERBUND_URL, side_effect=_answer)
-    result = await submit(hass, result, WITH_FALLBACK)
+    result = await submit(hass, result, {**WITH_FALLBACK, CONF_CONNECT_PLEJE: True})
     assert result["errors"] == {CONF_HOME_ASSISTANT_URL: "fallback_not_found"}
     assert CONF_CONNECT_PLEJE not in suggested(result)
 
@@ -475,7 +476,7 @@ async def test_empty_ha_retries_pleje_return_path(
         )
 
     aioclient_mock.post(VERBUND_URL, side_effect=_answer)
-    result = await submit(hass, result, {CONF_PLEJE_REPORTS: False})
+    result = await submit(hass, result, {CONF_CONNECT_PLEJE: True, CONF_PLEJE_REPORTS: False})
     assert result["errors"] == {CONF_CONNECT_PLEJE: "pleje_one_way_no_reason"}
     assert suggested(result)[CONF_PLEJE_REPORTS] is False
     assert suggested(result)[CONF_FALLBACK] is False
@@ -670,3 +671,17 @@ async def test_unexpected_error_while_saying_goodbye(
     aioclient_mock.delete(f"{VERBUND_URL}/home_assistant", exc=RuntimeError("boom"))
     await hass.config_entries.async_remove(mock_config_entry.entry_id)
     assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_pleje_only_does_not_touch_the_fallback(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    add_pleje(hass)
+    result = await open_connect(hass, aioclient_mock, {**features(), "freigaben": {"pleje": True}})
+    assert CONF_FALLBACK not in suggested(result)
+    aioclient_mock.post(VERBUND_URL, json=CONNECTED)
+    result = await submit(hass, result, {CONF_CONNECT_PLEJE: True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert [body["app"] for body in requests(aioclient_mock, "POST", "/verbund")] == ["pleje"]

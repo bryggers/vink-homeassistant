@@ -183,8 +183,17 @@ async def test_setup_without_vink(
         assert device.name == "Vink (Musterhaus)"
         assert device.sw_version is None
         states = [state for state in hass.states.async_all() if "musterhaus" in state.entity_id]
-        assert {state.state for state in states} == {STATE_UNAVAILABLE}
-        assert len(states) == 6
+        local = {
+            state.entity_id: state.state for state in states if state.state != STATE_UNAVAILABLE
+        }
+        assert local == {
+            "sensor.vink_musterhaus_pending_reports": "0",
+            "sensor.vink_musterhaus_last_confirmed_status": "unknown",
+            "binary_sensor.vink_musterhaus_alarm_status_confirmed": "off",
+            "binary_sensor.vink_musterhaus_last_transfer_successful": "unknown",
+            "binary_sensor.vink_musterhaus_live_connection": "off",
+        }
+        assert len(states) == 22
 
         aioclient_mock.clear_requests()
         mock_standard_endpoints(aioclient_mock)
@@ -302,9 +311,9 @@ def stream_of(*events: VinkSseEvent, sent: asyncio.Event) -> FakeStream:
 async def test_sse_push_refreshes_and_fires_events(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
-    mock_config_entry: MockConfigEntry,
 ) -> None:
     """Test events update the data at once and reach the bus and the event entity."""
+    mock_config_entry = make_entry(options={"record_details": True})
     received: list[Event[Any]] = async_capture_events(hass, EVENT_VINK)
     sent = asyncio.Event()
     stream = stream_of(

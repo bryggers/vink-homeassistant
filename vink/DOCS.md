@@ -20,8 +20,14 @@ Sichere die lokale App und stoppe sie, bevor du die GitHub-App startest. Beide n
 
 1. Öffne in Vink **Einstellungen › Apps › Home Assistant › Integration einrichten**. Installiere [Vink im Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=vink-homeassistant&category=integration). Starte Home Assistant neu, falls es dich darum bittet.
 2. Wähle unter **Einstellungen › Geräte & Dienste › Integration hinzufügen** den Eintrag **Vink**. Gib die Adresse ein, unter der Home Assistant Vink erreicht, etwa `http://192.168.1.20:3300`. Lass den Schlüssel leer.
-3. Öffne den Link in Home Assistant. Wenn du die Einrichtung selbst gestartet hast und beide Apps dieselbe Zahl zeigen, tippe in Vink auf **Erlauben**. Bestätige innerhalb von fünf Minuten in Home Assistant.
+3. Öffne den Link in Home Assistant. Vergleiche die Zahlen. Hast du die Einrichtung selbst gestartet und stimmen die Zahlen überein, wähle in Vink die Freigaben und tippe auf **Erlauben**. Bestätige innerhalb von fünf Minuten in Home Assistant.
 4. Ist noch kein Handy mit der Home-Assistant-App verbunden, lass den Ersatzweg aus. Wähle unter **Konfigurieren › Was Home Assistant meldet** zum Beispiel schwache Batterien oder einen Wassermelder. Nach einem Neustart wartet Home Assistant drei Minuten, bis die Geräte wieder da sind.
+
+Unter **Einstellungen › Schlüssel** kannst du die Freigaben für jeden Zugang ändern. Home Assistant sieht immer Alarmzahlen, Schweregrad und Systemstatus. Voreingestellt ist außerdem **Eigene Alarme melden und beheben**. Gib Wartung, Stummschalten, Ersatzweg und Pleje nur bei Bedarf frei. Für das Stummschalten kritischer Alarme brauchst du eine zusätzliche Freigabe.
+
+**Alarm** bleibt an, solange ein Problem offen ist, auch während einer Stummschaltung. Kann Vink den Alarmstand nicht bestätigen, sind die Alarmzähler und die zugehörigen Problemsensoren nicht verfügbar. Verwende für eine Entwarnung nur einen bestätigten Alarmstand.
+
+**Ausstehende Meldungen an Vink** zählt auch Änderungen und Entwarnungen. **Letzte Übermittlung erfolgreich** zeigt, ob Vink die letzte Übermittlung angenommen hat. **Ersatzweg eingerichtet** sagt nichts darüber aus, ob ein Handy bereits geklingelt hat.
 
 Verlass dich bei Rauch und Wasser auch auf den Melder selbst.
 

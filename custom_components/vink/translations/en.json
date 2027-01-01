@@ -15,7 +15,7 @@
       },
       "pair": {
         "title": "Approve the connection in Vink",
-        "description": "[Open Vink]({url}) and compare the number with **{user_code}**. Select **Erlauben** (allow) only if the numbers match. Then continue here.\n\nIf you use a different address in your browser, open Vink there and enter the number under **Home Assistant**. It is valid for five minutes."
+        "description": "[Open Vink]({url}) and compare the number with **{user_code}**. If the numbers match, choose the permissions and select **Erlauben** (allow). Then continue here.\n\nIf you use a different address in your browser, open Vink there and enter the number under **Home Assistant**. It is valid for five minutes."
       },
       "connect": {
         "title": "Connect Vink",
@@ -70,7 +70,7 @@
       "invalid_url": "Enter the full address including http or https, with a valid port if needed.",
       "redirected": "This address redirects. Enter the address it leads to, usually with https instead of http. If it leads to a sign-in page in front of Vink, use an address without that page.",
       "redirected_reauth": "The address of Vink redirects. Under Reconfigure, enter the one it leads to, usually with https instead of http.",
-      "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
+      "connect_not_allowed": "Allow this connection under Settings > Keys in Vink and try again.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
@@ -137,11 +137,13 @@
         "title": "Vink settings",
         "data": {
           "maintenance_minutes": "Length of maintenance",
-          "polling_interval": "Update interval without live connection"
+          "polling_interval": "Update interval without live connection",
+          "record_details": "Include private details in events and history"
         },
         "data_description": {
           "maintenance_minutes": "For the switch \"Maintenance\", and wherever nobody says how long.",
-          "polling_interval": "Vink reports changes right away. This interval only counts while the live connection is down."
+          "polling_interval": "Vink reports changes right away. This interval only counts while the live connection is down.",
+          "record_details": "Requires access to alarm details in Vink. Notification names, text, links and maintenance reasons may reveal rooms and people. Turning this off does not erase existing history."
         }
       },
       "connect": {
@@ -173,7 +175,7 @@
       "cannot_connect": "Vink does not answer. Check the address and the network.",
       "invalid_auth": "Vink rejected the API key.",
       "invalid_url": "Enter the full address including http or https, with a valid port if needed.",
-      "connect_not_allowed": "This API key may not connect anything. Use one created for \"Home Assistant\" in Vink.",
+      "connect_not_allowed": "Allow this connection under Settings > Keys in Vink and try again.",
       "notify_entities_missing": "Choose at least one phone, or untick the box above.",
       "fallback_not_found": "Vink did not reach Home Assistant at this address. Change it, or untick the box to go on without this. Vink reports: {reason}",
       "fallback_conflict": "Vink already has another fallback. Tick the box \"Replace the other fallback\" below, or untick this one.",
@@ -195,6 +197,21 @@
       },
       "sse_connected": {
         "name": "Live connection"
+      },
+      "critical_alarm_silenced": {
+        "name": "Critical alarm silenced"
+      },
+      "maintenance_includes_critical": {
+        "name": "Critical alarms muted during maintenance"
+      },
+      "alarm_status_confirmed": {
+        "name": "Alarm status confirmed"
+      },
+      "last_report_success": {
+        "name": "Last transfer successful"
+      },
+      "fallback_configured": {
+        "name": "Fallback configured"
       }
     },
     "event": {
@@ -226,6 +243,33 @@
       },
       "silenced_alarms": {
         "name": "Silenced alarms"
+      },
+      "open_alarms": {
+        "name": "Open alarms"
+      },
+      "warnings": {
+        "name": "Warnings"
+      },
+      "information": {
+        "name": "Information"
+      },
+      "silenced_critical_alarms": {
+        "name": "Silenced critical alarms"
+      },
+      "oldest_open_alarm": {
+        "name": "Oldest open alarm"
+      },
+      "maintenance_until": {
+        "name": "Maintenance until"
+      },
+      "next_silence_end": {
+        "name": "Next silence ends"
+      },
+      "last_confirmed_status": {
+        "name": "Last confirmed status"
+      },
+      "pending_reports": {
+        "name": "Pending reports"
       }
     },
     "switch": {
@@ -441,7 +485,7 @@
       "message": "Vink rejected the API key."
     },
     "insufficient_scope": {
-      "message": "The API key for Vink may do too little. Create one for \"Home Assistant\" and enter it through Reconfigure."
+      "message": "Vink does not allow this action. Check this access under Settings > Keys in Vink."
     },
     "cannot_connect": {
       "message": "Vink does not answer."

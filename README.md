@@ -35,7 +35,7 @@ Changes in Vink arrive in Home Assistant right away through a live connection. I
 ## Integration requirements
 
 - Home Assistant 2026.12 or newer
-- Vink 0.3 or newer
+- Vink 0.4.1 or newer for confirmed alarm counts. Use the latest app and integration together to manage individual permissions.
 
 <!-- ha-marketplace:exclude-start -->
 ## Install the integration
@@ -63,13 +63,21 @@ If you already run Vink on your own server, for example in Docker, you can conne
 
 1. Enter the address Home Assistant uses to reach Vink, for example `https://vink.example.net`. Leave **API key** blank.
 2. Open the link in Home Assistant. If you use a different address in your browser, open Vink there and enter the six-digit number under **Home Assistant**.
-3. Compare the numbers. Only if they match, select **Erlauben** (allow) in Vink. Then continue in Home Assistant. The number expires after five minutes.
+3. Compare the numbers. If they match, choose what Home Assistant may do and select **Erlauben** in Vink. Continue in Home Assistant within five minutes.
+
+### Access in Vink
+
+A new connection can read alarm counts, severity, times and system status. By default Home Assistant can also report and resolve its own alarms. You can turn that off. Vink checks each request.
+
+Use **Einstellungen › Schlüssel › Freigaben ändern** in Vink to grant access to text and names, resolved alarms, silencing, maintenance, fallback setup or connecting Pleje. Muting critical alarms requires a separate grant in addition to silencing or maintenance. The maintenance switch and voice commands always leave critical alarms audible.
+
+Existing full-access keys keep their permissions. To limit one, choose **Zugriff einschränken** in Vink. Once Vink reconnects the event stream, Home Assistant reads the new permissions. Without reporting access it stops sending the list. Pending changes can be sent when access returns.
 
 If your version of Vink does not support approval, update it or enter an API key starting with `vink_` in step 1. Create it in Vink under **Einstellungen › Schlüssel** (settings, keys). Under **Wofür** (what for), choose **Home Assistant**. That gives it the scope `haushalt`.
 
 ### Connections
 
-The next step offers two connections. Choose the connections you want. On a new Home Assistant without notification entities, make sure the fallback is off until you have a phone set up. You find the same step later under **Configure > Connections and fallback**.
+Home Assistant offers only connections you have allowed and can set up. New connections start unchecked. You can also set them up later under **Configure > Connections and fallback**.
 
 - **If Vink reaches no phone, Home Assistant reports the alarm.** Choose one or more phones with the Home Assistant app. Vink then sends such alarms to a webhook of Home Assistant, which turns them into notifications. For that, Vink needs an address at which it reaches Home Assistant, and tries it out right away. Home Assistant also uses these phones on its own, see [If Vink cannot be reached](#if-vink-cannot-be-reached).
 - **Connect Vink and Pleje with each other.** This is offered if the [Pleje integration](https://github.com/bryggers/pleje-homeassistant) is set up here as well. Vink then shows with an alarm which battery the device needs, and whether there is one in stock. If you like, Pleje reports overdue maintenance to Vink.
@@ -83,11 +91,12 @@ If Vink runs elsewhere and Pleje runs as a Home Assistant app, its Supervisor ho
 | Option | Default | |
 |---|---|---|
 | Length of maintenance | 60 minutes | For the switch, and wherever nobody says how long |
-| Update interval without live connection | 300 seconds | Only counts while the live connection is down. With it, everything is reloaded every 30 minutes to be safe. |
+| Update interval without live connection | 300 seconds | With a live connection, Home Assistant also checks the status every five minutes. |
+| Include private details in events and history | Off | Requires access to details in Vink. Allows notification text, links and maintenance reasons in Home Assistant events and history. |
 
 ## What Home Assistant reports
 
-Automations report alarms with the action `vink.report_alarm`. That always works. Under **Configure > What Home Assistant reports**, you can have more reported automatically:
+With permission to report its own alarms, Home Assistant can use the action `vink.report_alarm`. Under **Configure > What Home Assistant reports**, you can have more reported automatically:
 
 | Option | Default | Alarm |
 |---|---|---|
@@ -96,7 +105,7 @@ Automations report alarms with the action `vink.report_alarm`. That always works
 | Devices that are offline | off | One per device of which nothing has been available for 60 minutes. If a whole integration has failed, there is one alarm for it instead of one for each device. |
 | Repairs | off | Everything under **Settings > System > Repairs** that nobody has ignored. Critical ones are critical, errors are warnings, and warnings are infos. |
 
-Phones with the Home Assistant app never count as low or offline, and you can exclude other devices. The texts are in German if Home Assistant is, and otherwise in English.
+Phones with the Home Assistant app never count as low or offline, and you can exclude other devices. Reports can include device and area names, identifiers, measurements and a link back to Home Assistant. The texts are in German if Home Assistant is, and otherwise in English.
 
 ### Restarts
 
@@ -108,28 +117,42 @@ Home Assistant keeps the alarms and tries again. If you have chosen phones for t
 
 This is also why the entry in Home Assistant loads even if Vink does not answer.
 
-The notifications on the phones have a title and a text, but no severity, and a tap does not open the alarm.
+When access to details is off, a fallback notification from Vink shows the severity and asks you to open Vink. Tapping the notification does not open the alarm.
 
 ## Entities
 
-Everything belongs to one device per Vink server.
+Each Vink server has one device. An open incident remains a problem even when notifications are silenced. **Alarm** and **Critical alarm** stay on. For automations that should only react to audible alarms, use the notification event or the **Active alarms** and **Critical alarms** counters.
 
-| Entity | |
+When Vink cannot confirm the alarm status, the alarm counts, oldest alarm and problem indicators for open alarms become unavailable. In automations, check for an explicit off state and a confirmed status before giving the all-clear. Update Vink if it does not provide confirmation.
+
+| Sensor | What it shows |
 |---|---|
-| Sensor **Active alarms** | Without silenced ones. The attribute `alarms` lists up to ten, the worst first, with `title`, `text`, `severity`, `since`, and `link`. |
-| Sensor **Critical alarms** | |
-| Sensor **Silenced alarms** | Disabled by default |
-| Binary sensor **Alarm** | On while there is an active alarm that is not silenced |
-| Binary sensor **Critical alarm** | The same for critical ones |
-| Binary sensor **Live connection** | Diagnostic, disabled by default |
-| Event **Notification** | Everything Vink sends to phones, see below |
-| Switch **Maintenance** | Silences everything but critical alarms. It turns off by itself when the time is over. The attributes are `until`, `reason`, and `include_critical`. |
+| Open alarms | All open alarms, including silenced ones |
+| Active alarms | Open alarms that can notify you. With detail access, the live `alarms` attribute lists up to ten, worst first, with `title`, `text`, `severity`, `since` and `link`. This list stays out of the recorder. |
+| Critical alarms, Warnings, Information | Counts by severity, excluding silenced alarms |
+| Silenced alarms, Silenced critical alarms | Counts of suppressed open alarms |
+| Oldest open alarm | Start of the oldest open alarm, including silenced ones |
+| Maintenance until, Next silence ends | End of maintenance and next expiry of a separate silence. Each is unknown when none exists. |
+| Last confirmed status | Time of the last confirmation supplied by Vink |
+| Pending reports | Changes to alarms waiting for Vink, including updates and resolutions |
+
+| Binary sensor | When it is on |
+|---|---|
+| Alarm, Critical alarm | An alarm or critical alarm is open |
+| Critical alarm silenced | At least one open critical alarm is silenced |
+| Critical alarms muted during maintenance | The current maintenance suppresses critical notifications |
+| Alarm status confirmed | Vink can confirm the counts from its sources |
+| Live connection | The event stream is connected |
+| Last transfer successful | Vink accepted the last transfer. Unknown before the first attempt. Check pending reports for later changes. |
+| Fallback configured | Vink has a fallback configured. This does not confirm delivery to a phone. |
+
+The **Maintenance** switch requires permission to control maintenance. It switches off at the end of the selected period. The attributes are `until` and `include_critical`. The optional `reason` requires access to details and the history setting.
 
 ## Events
 
-The event entity **Notification** has the event types `critical`, `warning`, `info`, and `resolved`. All details from Vink are attributes, with the German names of its API: `name`, `titel`, `text`, `schwere`, `feuernd`, `behoben`, `alarm_ids`, and `link`.
+The **Notification** event has the types `critical`, `warning`, `info` and `resolved`. It includes `art`, `schwere`, `feuernd`, `behoben` and `alarm_ids` when supplied. The event bus receives the same data as `vink_event` with `event_type`, `entry_id` and `instance_id`. Silenced alarms do not trigger either event.
 
-The same data is fired on the event bus as `vink_event`, with the type as `event_type`, and with `entry_id` and `instance_id`. Silenced alarms appear in neither.
+To include `name`, `titel`, `text` and `link`, allow details in Vink and enable **Configure > Settings > Include private details in events and history**. Turning it off leaves past records intact. Automations and their traces may store data they request separately.
 
 ## Actions
 
@@ -143,7 +166,7 @@ The same data is fired on the event bus as `vink_event`, with the type as `event
 | `vink.end_maintenance` | End that early |
 | `vink.get_alarms` | Return alarms, silences, and the maintenance that is on, with `state: all` also resolved alarms of the last `days` |
 
-With more than one Vink server, also set `entry_id`. The responses contain the fields of the Vink API, which are in German.
+With more than one Vink server, also set `entry_id`. Reading resolved alarms requires history access. To include critical alarms in a maintenance, grant both permissions and set `include_critical: true`. The responses contain the fields of the Vink API, which are in German.
 
 Some advice for `vink.report_alarm`:
 
@@ -153,14 +176,22 @@ Some advice for `vink.report_alarm`:
 
 ## Assist
 
-These sentences work with the assistant built into Home Assistant, in English and German:
+The built-in assistant understands English and German. Try these questions and commands.
 
 - "Are there any alarms?"
 - "What is broken?"
+- "Which alarms are critical?"
+- "Which alarms are silenced?"
+- "How much maintenance time is left?"
+- "Have all reports been sent?"
+- "Is Vink reachable?"
+- "When was the last alarm?" (requires history access, searches up to 365 days)
 - "Start maintenance for two hours in Vink"
 - "End maintenance in Vink"
 
-For your own sentences there are the intents `VinkActiveAlarms`, `VinkStartMaintenance` (with the slot `duration`), and `VinkEndMaintenance`.
+With several servers, name one household for maintenance and specific questions, for example "End maintenance in Vink at Holiday Home". Ambiguous commands leave all households unchanged. General alarm questions cover all loaded servers. Without access to details, Assist gives counts only.
+
+For custom sentences use `VinkActiveAlarms`, `VinkStartMaintenance` (optional `duration`), `VinkEndMaintenance` or `VinkStatus`. The last three accept a `household` slot. For `VinkStatus`, set `topic` to `critical`, `silenced`, `maintenance`, `delivery`, `connection` or `last`.
 
 ## Examples
 
@@ -241,8 +272,8 @@ actions:
 - **"This API key may do too little"**: Create a key in Vink with **Home Assistant** under **Wofür** (scope `haushalt`). One that can only read (`lesen`) or only report (`melden`) is not enough.
 - **"Vink did not reach Home Assistant at this address"**: The address has to work from the Vink server, not from your browser. If Vink runs in a container, `localhost` and names ending in `.local` do not work there. A login page in front of Home Assistant is in the way as well.
 - **An alarm does not show up in Vink**: After a start of Home Assistant it takes three minutes. After that, look for "Vink does not take the alarms of Home Assistant" in the log.
-- **Changes arrive late**: Enable the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Vink may be holding back the event stream (`/api/v1/ereignisse`).
-- **The connection to Pleje is not offered, although it does not work**: It is only offered while Vink has none. Disconnect Pleje in Vink first.
+- **Changes arrive late**: Check the binary sensor **Live connection**. If it is off, a proxy between Home Assistant and Vink may be holding back the event stream (`/api/v1/ereignisse`).
+- **The connection to Pleje is missing.** Check the grant for Pleje in Vink. Home Assistant only offers the connection when Pleje is set up locally and Vink has no existing link to it.
 
 For a bug report, download the diagnostics from the menu of the integration. They contain numbers and versions, but no keys, no webhook, and no names of alarms, devices, or people.
 
@@ -258,7 +289,7 @@ For a bug report, download the diagnostics from the menu of the integration. The
 
 ## Removal
 
-Delete the entry under **Settings > Devices & services > Vink**. This resolves all alarms Home Assistant has reported, and tells Vink to forget the webhook. If Vink cannot be reached at that moment, disconnect Home Assistant there by hand under **Apps**, and revoke its key under **Einstellungen › Schlüssel**. Only then the alarms it has reported end. Then remove **Vink** in the Marketplace, or delete the folder `custom_components/vink`, and restart Home Assistant.
+Delete the entry under **Settings > Devices & services > Vink**. With the relevant permissions, Home Assistant resolves its own alarms and disconnects its fallback. If Vink cannot be reached or the key lacks the required permissions, disconnect Home Assistant there by hand under **Apps**, and revoke its key under **Einstellungen › Schlüssel**. Only then the alarms it has reported end. Then remove **Vink** in the Marketplace, or delete the folder `custom_components/vink`, and restart Home Assistant.
 
 A connection between Vink and Pleje stays, because both talk to each other directly. You can disconnect them in either app.
 
@@ -283,7 +314,9 @@ Der App-Test braucht Node.js 26, PostgreSQL 18 mit Server und Kommandozeilenprog
 
 Öffne den Link in Home Assistant. Nutzt du im Browser eine andere Adresse, öffne Vink dort und gib unter **Home Assistant** die sechsstellige Zahl ein. Vergleiche die Zahlen. Tippe nur bei gleicher Zahl in Vink auf **Erlauben** und gehe dann in Home Assistant weiter. Die Zahl gilt fünf Minuten.
 
-Bei älteren Versionen kannst du stattdessen einen Schlüssel eingeben. Den legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
+Wähle vor dem Bestätigen, was Home Assistant darf. Alarmzahlen, Schweregrad und Systemstatus sind immer sichtbar. Nur das Melden und Beheben eigener Alarme ist zusätzlich vorausgewählt. Unter **Einstellungen › Schlüssel › Freigaben ändern** kannst du Details, Verlauf, Stummschalten, Wartung, Ersatzweg und Pleje einzeln freigeben. Für kritische Alarme gibt es einen eigenen Schalter. Bestehende Schlüssel behalten ihren Zugriff, bis du **Zugriff einschränken** wählst.
+
+Für bestätigte Alarmzahlen brauchst du Vink ab 0.4.1. Unterstützt deine Version die Kopplung per Zahl noch nicht, kannst du einen Schlüssel eingeben. Den legst du in Vink unter **Einstellungen › Schlüssel** an, bei „Wofür“ wählst du **Home Assistant**.
 
 **Leerer Start und Mischbetrieb.** Ohne eingerichtetes Handy muss der Ersatzweg zunächst aus sein. Laufen beide Apps auf demselben Gerät, kannst du [Vink und Pleje mit einer Zahl verbinden](vink/DOCS.md#pleje-auf-demselben-gerät). Läuft nur Pleje als Home-Assistant-App, schalte in deren Konfiguration unter **Netzwerk** die Option **Deaktivierte Ports einblenden** ein und gib für `3000/tcp` einen Port im Heimnetz frei, etwa `3100`. Verbinde Pleje in Vink unter **Apps** mit der LAN-Adresse des Home-Assistant-Rechners, dem freigegebenen Port und einem eigenen Pleje-Schlüssel.
 
@@ -291,11 +324,22 @@ Bei älteren Versionen kannst du stattdessen einen Schlüssel eingeben. Den legs
 
 **Ersatzweg:** Erreicht Vink kein Handy, kann Home Assistant den Alarm an die Handys schicken, die du bei der Einrichtung auswählst. Dieselben Handys klingeln auch, wenn ein neuer kritischer Alarm oder eine Warnung aus Home Assistant eine Minute lang nicht bei Vink ankommt.
 
-**Vink in Home Assistant:** Es gibt Sensoren für aktive und kritische Alarme, ein Ereignis für jede Mitteilung und den Schalter „Wartung“, der von selbst wieder ausgeht. Dem Sprachassistenten kannst du zum Beispiel sagen:
+**Alarmstand.** „Alarm“ und „Kritischer Alarm“ bleiben auch bei stummgeschalteten Alarmen an. Die Zähler „Aktive Alarme“ und „Kritische Alarme“ berücksichtigen nur Meldungen, die noch benachrichtigen dürfen. Für eine Entwarnung muss „Alarmstand bestätigt“ an und „Alarm“ aus sein. Prüfe bei fehlender Bestätigung auch „Letzter bestätigter Alarmstand“.
+
+**Datenschutz.** Namen, Texte und Links in Mitteilungen und der Anlass einer Wartung fehlen standardmäßig im Verlauf. Erlaube bei Bedarf die Details in Vink und schalte in Home Assistant unter **Konfigurieren › Einstellungen** die Option **Persönliche Details in Ereignissen und Verlauf speichern** ein. Bereits gespeicherte Daten bleiben beim Ausschalten erhalten.
+
+**Assist** versteht unter anderem diese Fragen und Befehle.
 
 - „Gibt es Alarme?“
-- „Was ist kaputt?“
-- „Starte Wartung für zwei Stunden in Vink“
+- „Welche Alarme sind kritisch?“
+- „Welche Alarme sind stummgeschaltet?“
+- „Wie lange läuft die Wartung noch?“
+- „Sind alle Meldungen übertragen?“
+- „Ist Vink erreichbar?“
+- „Wann gab es den letzten Alarm?“
+- „Starte Wartung für zwei Stunden in Vink im Ferienhaus“
+
+Bei mehreren Installationen braucht Assist für die Wartung einen eindeutigen Haushaltsnamen. Ohne Freigabe für Details nennt Assist nur Zahlen. Die Frage nach dem letzten Alarm braucht die Freigabe für den Verlauf.
 
 ## License
 

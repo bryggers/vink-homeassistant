@@ -15,7 +15,7 @@
       },
       "pair": {
         "title": "Verbindung in Vink bestätigen",
-        "description": "[Vink öffnen]({url}) und die Zahl mit **{user_code}** vergleichen. Tippe nur bei gleicher Zahl auf **Erlauben**. Gehe dann hier weiter.\n\nÖffnest du Vink im Browser unter einer anderen Adresse, gib dort unter **Home Assistant** die Zahl ein. Sie gilt fünf Minuten."
+        "description": "[Vink öffnen]({url}) und die Zahl mit **{user_code}** vergleichen. Stimmen die Zahlen überein, wähle die Freigaben und tippe auf **Erlauben**. Gehe dann hier weiter.\n\nÖffnest du Vink im Browser unter einer anderen Adresse, gib dort unter **Home Assistant** die Zahl ein. Sie gilt fünf Minuten."
       },
       "connect": {
         "title": "Vink verbinden",
@@ -70,7 +70,7 @@
       "invalid_url": "Gib die vollständige Adresse mit http oder https ein, bei Bedarf mit gültigem Port.",
       "redirected": "Diese Adresse leitet weiter. Gib die Adresse ein, zu der sie führt, meist mit https statt http. Führt sie zu einer Anmeldeseite vor Vink, nimm eine Adresse ohne diese Seite.",
       "redirected_reauth": "Die Adresse von Vink leitet weiter. Trag unter „Neu konfigurieren“ die Adresse ein, zu der sie führt, meist mit https statt http.",
-      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
+      "connect_not_allowed": "Erlaube diese Verbindung in Vink unter Einstellungen › Schlüssel und versuche es erneut.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
@@ -137,11 +137,13 @@
         "title": "Vink-Einstellungen",
         "data": {
           "maintenance_minutes": "Dauer einer Wartung",
-          "polling_interval": "Abrufintervall ohne Live-Verbindung"
+          "polling_interval": "Abrufintervall ohne Live-Verbindung",
+          "record_details": "Persönliche Details in Ereignissen und Verlauf speichern"
         },
         "data_description": {
           "maintenance_minutes": "Für den Schalter „Wartung“ und überall, wo keine Dauer angegeben ist.",
-          "polling_interval": "Vink meldet Änderungen sofort. Dieses Intervall gilt nur, solange die Live-Verbindung unterbrochen ist."
+          "polling_interval": "Vink meldet Änderungen sofort. Dieses Intervall gilt nur, solange die Live-Verbindung unterbrochen ist.",
+          "record_details": "Erfordert die Freigabe für Alarmdetails in Vink. Titel, Texte, Links und Wartungsgründe können Namen und Räume enthalten. Ausschalten löscht den bisherigen Verlauf nicht."
         }
       },
       "connect": {
@@ -173,7 +175,7 @@
       "cannot_connect": "Vink antwortet nicht. Prüfe Adresse und Netzwerk.",
       "invalid_auth": "Vink hat den Schlüssel abgelehnt.",
       "invalid_url": "Gib die vollständige Adresse mit http oder https ein, bei Bedarf mit gültigem Port.",
-      "connect_not_allowed": "Dieser Schlüssel darf nichts verbinden. Nimm einen, der in Vink für „Home Assistant“ angelegt ist.",
+      "connect_not_allowed": "Erlaube diese Verbindung in Vink unter Einstellungen › Schlüssel und versuche es erneut.",
       "notify_entities_missing": "Wähle mindestens ein Handy aus, oder nimm das Häkchen darüber weg.",
       "fallback_not_found": "Vink erreicht Home Assistant unter dieser Adresse nicht. Ändere sie, oder nimm das Häkchen weg, um ohne das weiterzumachen. Vink meldet: {reason}",
       "fallback_conflict": "Vink hat schon einen anderen Ersatzweg. Setze unten das Häkchen „Den anderen Ersatzweg ersetzen“, oder nimm dieses hier weg.",
@@ -195,6 +197,21 @@
       },
       "sse_connected": {
         "name": "Live-Verbindung"
+      },
+      "critical_alarm_silenced": {
+        "name": "Kritischer Alarm stummgeschaltet"
+      },
+      "maintenance_includes_critical": {
+        "name": "Kritische Alarme in Wartung unterdrückt"
+      },
+      "alarm_status_confirmed": {
+        "name": "Alarmstand bestätigt"
+      },
+      "last_report_success": {
+        "name": "Letzte Übermittlung erfolgreich"
+      },
+      "fallback_configured": {
+        "name": "Ersatzweg eingerichtet"
       }
     },
     "event": {
@@ -226,6 +243,33 @@
       },
       "silenced_alarms": {
         "name": "Stummgeschaltete Alarme"
+      },
+      "open_alarms": {
+        "name": "Offene Alarme insgesamt"
+      },
+      "warnings": {
+        "name": "Warnungen"
+      },
+      "information": {
+        "name": "Hinweise"
+      },
+      "silenced_critical_alarms": {
+        "name": "Stummgeschaltete kritische Alarme"
+      },
+      "oldest_open_alarm": {
+        "name": "Ältester offener Alarm"
+      },
+      "maintenance_until": {
+        "name": "Wartung bis"
+      },
+      "next_silence_end": {
+        "name": "Nächste Stummschaltung endet"
+      },
+      "last_confirmed_status": {
+        "name": "Letzter bestätigter Alarmstand"
+      },
+      "pending_reports": {
+        "name": "Ausstehende Meldungen an Vink"
       }
     },
     "switch": {
@@ -441,7 +485,7 @@
       "message": "Vink hat den Schlüssel abgelehnt."
     },
     "insufficient_scope": {
-      "message": "Der Schlüssel für Vink darf zu wenig. Leg einen für „Home Assistant“ an und trag ihn über „Neu konfigurieren“ ein."
+      "message": "Vink erlaubt diese Aktion nicht. Prüfe die Freigaben für diesen Zugang in Vink unter Einstellungen › Schlüssel."
     },
     "cannot_connect": {
       "message": "Vink antwortet nicht."

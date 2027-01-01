@@ -17,7 +17,9 @@ from homeassistant.util import dt as dt_util
 
 from .api import VinkApiClient, VinkApiError, VinkAuthError, VinkScopeError
 from .const import (
+    CONF_PERMISSIONS,
     CONF_POLLING_INTERVAL,
+    CONF_RECORD_DETAILS,
     DEFAULT_POLLING_INTERVAL,
     DOMAIN,
     EVENT_TYPE_RESOLVED,
@@ -25,6 +27,7 @@ from .const import (
     KIND_RESOLVED,
     MIN_POLLING_INTERVAL,
     POLLING_WHEN_SSE_CONNECTED,
+    PUBLIC_EVENT_FIELDS,
     SEVERITIES,
     SEVERITY_WARNING,
     SSE_EVENT_ALARMS,
@@ -82,7 +85,7 @@ class VinkCoordinator(DataUpdateCoordinator[VinkData]):
         self._fetch_lock = asyncio.Lock()
         self._consecutive_failures = 0
         self._notification_listeners: list[VinkNotificationCallback] = []
-        self._unsub_maintenance_end: CALLBACK_TYPE | None = None
+        self._unsub_expiration: CALLBACK_TYPE | None = None
         super().__init__(
             hass,
             _LOGGER,
@@ -109,6 +112,38 @@ class VinkCoordinator(DataUpdateCoordinator[VinkData]):
     def consecutive_failures(self) -> int:
         """Return number of consecutive failed contact attempts."""
         return self._consecutive_failures
+
+    @property
+    def confirmed(self) -> bool:
+        """Only Vink can confirm the state of all its alarm sources."""
+        return (
+            self.last_update_success
+            and self.data_or_none is not None
+            and self.data.alarms.zahlen.gilt
+        )
+
+    def allows(self, permission: str) -> bool:
+        """Use the last known grants while offline, including after a restart."""
+        if (data := self.data_or_none) is not None:
+            return data.info.allows(permission)
+        grants = self.config_entry.data.get(CONF_PERMISSIONS)
+        return grants is None or grants.get(permission) is True
+
+    @property
+    def record_details(self) -> bool:
+        """Keep free text out of stored events unless both sides allow it."""
+        return (
+            self.data_or_none is not None
+            and self.allows("details")
+            and self.config_entry.options.get(CONF_RECORD_DETAILS) is True
+        )
+
+    @property
+    def next_silence_end(self) -> datetime | None:
+        """Return the next expiration outside maintenance."""
+        if not (data := self.data_or_none):
+            return None
+        return data.silences.next_end(dt_util.utcnow())
 
     @property
     def maintenance(self) -> VinkMaintenance | None:
@@ -164,6 +199,11 @@ class VinkCoordinator(DataUpdateCoordinator[VinkData]):
                     retry_after=MIN_POLLING_INTERVAL if self._sse_connected else None,
                 ) from err
 
+            if self.config_entry.data.get(CONF_PERMISSIONS) != info.freigaben:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data={**self.config_entry.data, CONF_PERMISSIONS: info.freigaben},
+                )
             self._consecutive_failures = 0
             clear_entry_issues(self.hass, self.config_entry.entry_id)
             return VinkData(info=info, **changes)
@@ -183,35 +223,38 @@ class VinkCoordinator(DataUpdateCoordinator[VinkData]):
         await self.async_refresh()
 
     @callback
-    def async_follow_maintenance(self) -> None:
-        """Notice the end of a maintenance on time, until the entry is unloaded."""
-        self.config_entry.async_on_unload(
-            self.async_add_listener(self._async_schedule_maintenance_end)
-        )
-        self.config_entry.async_on_unload(self._async_cancel_maintenance_end)
-        self._async_schedule_maintenance_end()
+    def async_follow_expirations(self) -> None:
+        """Refresh when a silence or maintenance ends."""
+        self.config_entry.async_on_unload(self.async_add_listener(self._async_schedule_expiration))
+        self.config_entry.async_on_unload(self._async_cancel_expiration)
+        self._async_schedule_expiration()
 
     @callback
-    def _async_cancel_maintenance_end(self) -> None:
-        """Stop waiting for the end of a maintenance."""
-        if self._unsub_maintenance_end is not None:
-            self._unsub_maintenance_end()
-            self._unsub_maintenance_end = None
+    def _async_cancel_expiration(self) -> None:
+        """Stop waiting for the next expiration."""
+        if self._unsub_expiration is not None:
+            self._unsub_expiration()
+            self._unsub_expiration = None
 
     @callback
-    def _async_schedule_maintenance_end(self) -> None:
-        """Wait for the end of the maintenance that is running."""
-        self._async_cancel_maintenance_end()
+    def _async_schedule_expiration(self) -> None:
+        """Wait for the next silence or maintenance to expire."""
+        self._async_cancel_expiration()
+        ends = []
         if (maintenance := self.maintenance) is not None:
-            self._unsub_maintenance_end = async_track_point_in_utc_time(
+            ends.append(maintenance.until)
+        if (silence := self.next_silence_end) is not None:
+            ends.append(silence)
+        if ends:
+            self._unsub_expiration = async_track_point_in_utc_time(
                 self.hass,
-                HassJob(self._async_maintenance_ended, cancel_on_shutdown=True),
-                maintenance.until,
+                HassJob(self._async_expired, cancel_on_shutdown=True),
+                min(ends),
             )
 
-    async def _async_maintenance_ended(self, _now: datetime) -> None:
-        """Show the end of the maintenance, and which alarms are loud again."""
-        self._unsub_maintenance_end = None
+    async def _async_expired(self, _now: datetime) -> None:
+        """Show which alarms can notify again."""
+        self._unsub_expiration = None
         self.async_update_listeners()
         await self.async_refresh_alarms()
 
@@ -284,6 +327,8 @@ class VinkCoordinator(DataUpdateCoordinator[VinkData]):
     def _dispatch_notification(self, payload: dict[str, Any]) -> None:
         """Fire HA bus event and notify event entity listeners."""
         event_type = notification_type(payload)
+        if not self.record_details:
+            payload = {k: v for k, v in payload.items() if k in PUBLIC_EVENT_FIELDS}
         self.hass.bus.async_fire(
             EVENT_VINK,
             {

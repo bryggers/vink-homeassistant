@@ -110,6 +110,14 @@ def compose_notification(texts: Texts, payload: Mapping[str, Any]) -> tuple[str,
     alerts = [alert for alert in payload["alerts"] if alert["status"] == status]
     # The status of the payload always fits at least one alarm, but better safe than silent
     alerts = alerts or payload["alerts"]
+    severity = payload["commonLabels"].get(LABEL_SEVERITY)
+    if severity in texts.severities and all(
+        alert["labels"].keys() <= {LABEL_SEVERITY} and not alert["annotations"] for alert in alerts
+    ):
+        title = texts.severities[severity]
+        if status == _RESOLVED:
+            title = texts.resolved.format(title=title)
+        return title, texts.open_vink
     title = (
         payload["commonAnnotations"].get(ANNOTATION_SUMMARY)
         or payload["commonLabels"].get(LABEL_NAME)
@@ -180,6 +188,8 @@ async def _async_handle_webhook(
         return web.Response(status=HTTPStatus.BAD_REQUEST)
     if payload["commonLabels"].get(LABEL_NAME) == PROBE_NAME:
         return web.Response(status=HTTPStatus.OK)
+    if entry is not None and not entry.runtime_data.coordinator.allows("ersatzweg"):
+        return web.Response(status=HTTPStatus.FORBIDDEN)
     entity_ids = entry.options.get(CONF_NOTIFY_ENTITIES, []) if entry is not None else []
     if await async_notify(hass, entity_ids, *compose_notification(get_texts(hass), payload)):
         return web.Response(status=HTTPStatus.OK)

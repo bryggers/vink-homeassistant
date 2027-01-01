@@ -42,6 +42,7 @@ from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from .conftest import (
     ALARMS_PAYLOAD,
     API,
+    INFO_PAYLOAD,
     PHONE,
     advance,
     alarms_payload,
@@ -772,6 +773,8 @@ async def test_only_the_worst_alarms_fit(
             freezer.tick(0.1)
         await advance(hass, freezer, 2)
         assert sent(aioclient_mock)[-1] == ["2", "1"]
+        assert entry.runtime_data.reporter.pending_count == 2
+        assert not entry.runtime_data.reporter.up_to_date
         # Vink does not know the last warning, so the phone has to
         await advance(hass, freezer, 60)
     assert [call.data["message"] for call in phones] == ["3"]
@@ -1054,7 +1057,9 @@ async def test_removing_the_entry_ends_everything(
     """Test no alarm goes on in Vink that nobody can resolve anymore."""
     await setup_entry(hass, aioclient_mock, mock_config_entry)
     await report(hass)
-    await advance(hass, freezer, 2)
+    # Let storage flush before the first send schedules a second save.
+    await advance(hass, freezer, 1)
+    await advance(hass, freezer, 1)
     key = f"{DOMAIN}.{mock_config_entry.entry_id}"
     assert len(storage[key]["data"]["alarms"]) == 1
 
@@ -1064,3 +1069,96 @@ async def test_removing_the_entry_ends_everything(
     assert sent(aioclient_mock)[-1] == []
     assert len(requests(aioclient_mock, "DELETE", "/verbund/home_assistant")) == 1
     assert key not in storage
+
+
+async def test_pending_tracks_edits_and_resolutions_during_an_outage(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry)
+    pending = "sensor.vink_musterhaus_pending_reports"
+    success = "binary_sensor.vink_musterhaus_last_transfer_successful"
+
+    def state(entity_id: str) -> str:
+        result = hass.states.get(entity_id)
+        assert result
+        return result.state
+
+    assert state(success) == STATE_UNKNOWN
+    await report(hass, alarm_id="a")
+    await report(hass, alarm_id="b")
+    assert state(pending) == "2"
+    await advance(hass, freezer, 2)
+    assert state(pending) == "0"
+    assert state(success) == STATE_ON
+    reject(aioclient_mock)
+    await report(hass, "Immer noch offen", alarm_id="a")
+    assert state(pending) == "1"
+    await hass.services.async_call(DOMAIN, "resolve_alarm", {"alarm_id": "b"}, blocking=True)
+    await advance(hass, freezer, 2)
+    assert state(pending) == "2"
+    assert state(success) == STATE_OFF
+    await restart(hass, entry)
+    assert state(pending) == "2"
+    accept(aioclient_mock)
+    await advance(hass, freezer, timedelta(minutes=3))
+    await advance(hass, freezer, 2)
+    assert state(pending) == "0"
+    assert state(success) == STATE_ON
+
+
+async def test_reporting_revoked_and_restored_without_reauth(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry)
+    await report(hass)
+    aioclient_mock.clear_requests()
+    aioclient_mock.put(f"{API}/alarme", status=403, json={"fehler": "Melden ist aus"})
+    mock_standard_endpoints(aioclient_mock, info={**INFO_PAYLOAD, "freigaben": {"melden": False}})
+    await advance(hass, freezer, 2)
+    assert entry.runtime_data.coordinator.last_update_success
+    assert not hass.config_entries.flow.async_progress()
+    await advance(hass, freezer, timedelta(minutes=5))
+    assert len(sent(aioclient_mock)) == 1
+    accept(aioclient_mock)
+    await entry.runtime_data.coordinator.async_refresh()
+    await advance(hass, freezer, 2)
+    assert sent(aioclient_mock) == [["Tür steht offen"]]
+
+
+async def test_late_acknowledgement_does_not_clear_newer_changes(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry)
+    reporter = entry.runtime_data.reporter
+    arrived, allow = asyncio.Event(), asyncio.Event()
+
+    async def accept_late(method: str, url: Any, data: dict[str, Any]) -> AiohttpClientMockResponse:
+        arrived.set()
+        await allow.wait()
+        return AiohttpClientMockResponse(method, url, json={"feuernd": 1, "neu": 0, "behoben": 0})
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.put(f"{API}/alarme", side_effect=accept_late)
+    mock_standard_endpoints(aioclient_mock)
+    await report(hass, "Erste Meldung", alarm_id="wasser")
+    freezer.tick(2)
+    async_fire_time_changed(hass)
+    await asyncio.wait_for(arrived.wait(), timeout=3)
+    await report(hass, "Anderer Raum", alarm_id="wasser")
+    allow.set()
+    await hass.async_block_till_done()
+    assert reporter.pending_count == 1
+    assert not reporter.up_to_date
+    await advance(hass, freezer, 2)
+    assert sent(aioclient_mock) == [["Erste Meldung"], ["Anderer Raum"]]
+    assert reporter.pending_count == 0
+    assert reporter.up_to_date

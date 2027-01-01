@@ -309,6 +309,21 @@ def async_setup_services(hass: HomeAssistant) -> None:
     ) -> None:
         async def _handle(call: ServiceCall) -> ServiceResponse:
             entry = _get_entry(hass, call.data.get(ATTR_ENTRY_ID))
+            permission = {
+                SERVICE_REPORT_ALARM: "melden",
+                SERVICE_RESOLVE_ALARM: "melden",
+                SERVICE_START_MAINTENANCE: "wartung",
+                SERVICE_END_MAINTENANCE: "wartung",
+                SERVICE_SILENCE_ALARM: "stumm",
+                SERVICE_REMOVE_SILENCE: "stumm",
+            }.get(name)
+            if name == SERVICE_GET_ALARMS and call.data[ATTR_STATE] == "all":
+                permission = "verlauf"
+            coordinator = entry.runtime_data.coordinator
+            if (permission and not coordinator.allows(permission)) or (
+                call.data.get(ATTR_INCLUDE_CRITICAL) and not coordinator.allows("kritisch")
+            ):
+                raise _invalid("insufficient_scope")
             with translated_errors():
                 return await handler(entry.runtime_data, call)
 

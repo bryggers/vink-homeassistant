@@ -84,6 +84,8 @@ def alarms_payload(*alarms: dict[str, Any]) -> dict[str, Any]:
     return {
         "jetzt": "2026-12-22T01:00:00.000Z",
         "zahlen": {
+            "gilt": True,
+            "stand_um": "2026-12-22T01:00:00.000Z",
             "alle": len(alarms),
             "laut": len(loud),
             "kritisch": loud.count("critical"),

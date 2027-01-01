@@ -17,6 +17,7 @@ from .conftest import (
     ALARMS_PAYLOAD,
     API,
     HA_URL,
+    INFO_PAYLOAD,
     SILENCES_PAYLOAD,
     make_entry,
     mock_standard_endpoints,
@@ -314,3 +315,32 @@ async def test_choosing_the_instance(
     with pytest.raises(ServiceValidationError) as err:
         await call(hass, "report_alarm", **data)
     assert err.value.translation_key == "entry_not_loaded"
+
+
+@pytest.mark.parametrize(
+    ("service", "data"),
+    [
+        ("report_alarm", {"title": "Test", "message": "Küche"}),
+        ("resolve_alarm", {"alarm_id": "test"}),
+        ("silence_alarm", {"alarm_id": 31}),
+        ("remove_silence", {"silence_id": "uuid"}),
+        ("start_maintenance", {"include_critical": True}),
+        ("get_alarms", {"state": "all"}),
+    ],
+)
+async def test_denied_actions_have_no_side_effects(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    service: str,
+    data: dict[str, Any],
+) -> None:
+    entry = make_entry()
+    await setup_entry(
+        hass, aioclient_mock, entry, info={**INFO_PAYLOAD, "freigaben": {"wartung": True}}
+    )
+    aioclient_mock.mock_calls.clear()
+    with pytest.raises(ServiceValidationError) as err:
+        await call(hass, service, **data)
+    assert err.value.translation_key == "insufficient_scope"
+    assert entry.runtime_data.reporter.pending_count == 0
+    assert not aioclient_mock.mock_calls

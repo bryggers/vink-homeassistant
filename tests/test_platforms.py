@@ -6,7 +6,7 @@ from typing import Any
 import aiohttp
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.vink.const import CONF_MAINTENANCE_MINUTES, DOMAIN, PLATFORMS
@@ -125,8 +125,8 @@ async def test_attributes_are_not_recorded(
     ("alarms", "loud", "critical"),
     [
         ([], STATE_OFF, STATE_OFF),
-        ([ALARM_BACKUP], STATE_OFF, STATE_OFF),
-        ([{**ALARM_WATER, "stumm": True}], STATE_OFF, STATE_OFF),
+        ([ALARM_BACKUP], STATE_ON, STATE_OFF),
+        ([{**ALARM_WATER, "stumm": True}], STATE_ON, STATE_ON),
         ([ALARM_BATTERY], STATE_ON, STATE_OFF),
         ([ALARM_WATER], STATE_ON, STATE_ON),
     ],
@@ -139,7 +139,7 @@ async def test_binary_sensors(
     loud: str,
     critical: str,
 ) -> None:
-    """Test only loud alarms count."""
+    """Test open incidents remain visible even when muted."""
     await setup_entry(hass, aioclient_mock, mock_config_entry, alarme=alarms_payload(*alarms))
     assert get_state(hass, "binary_sensor.vink_musterhaus_alarm").state == loud
     assert get_state(hass, "binary_sensor.vink_musterhaus_critical_alarm").state == critical
@@ -159,17 +159,17 @@ async def test_long_lists_and_missing_links(
     assert state.attributes["alarms"][1]["link"] is None
 
 
-async def test_disabled_by_default(
+async def test_enabled_by_default(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
     aioclient_mock: AiohttpClientMocker,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test which entities have to be enabled first, and that all IDs are stable."""
+    """Test all entities are enabled by default and their IDs are stable."""
     await setup_entry(hass, aioclient_mock, mock_config_entry)
     entries = er.async_entries_for_config_entry(entity_registry, mock_config_entry.entry_id)
     disabled = {entry.unique_id for entry in entries if entry.disabled_by is not None}
-    assert disabled == {f"{INSTANCE_ID}_silenced_alarms", f"{INSTANCE_ID}_sse_connected"}
+    assert not disabled
     assert {
         (entry.domain, entry.unique_id.removeprefix(f"{INSTANCE_ID}_")) for entry in entries
     } == {
@@ -181,6 +181,20 @@ async def test_disabled_by_default(
         ("sensor", "critical_alarms"),
         ("sensor", "silenced_alarms"),
         ("switch", "maintenance"),
+        ("sensor", "open_alarms"),
+        ("sensor", "warnings"),
+        ("sensor", "information"),
+        ("sensor", "silenced_critical_alarms"),
+        ("sensor", "oldest_open_alarm"),
+        ("sensor", "maintenance_until"),
+        ("sensor", "next_silence_end"),
+        ("sensor", "last_confirmed_status"),
+        ("sensor", "pending_reports"),
+        ("binary_sensor", "critical_alarm_silenced"),
+        ("binary_sensor", "maintenance_includes_critical"),
+        ("binary_sensor", "alarm_status_confirmed"),
+        ("binary_sensor", "last_report_success"),
+        ("binary_sensor", "fallback_configured"),
     }
 
 
@@ -230,7 +244,7 @@ async def test_event_entity(
     coordinator._handle_sse_event(VinkSseEvent("mitteilung", data))
     state = get_state(hass, EVENT)
     assert state.attributes["event_type"] == event_type
-    assert state.attributes["titel"] == "Wasser erkannt"
+    assert "titel" not in state.attributes
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
@@ -257,7 +271,7 @@ async def test_maintenance_switch(
     state = get_state(hass, SWITCH)
     assert state.state == STATE_ON
     assert state.attributes["until"] == datetime(2026, 12, 22, 2, tzinfo=UTC)
-    assert state.attributes["reason"] == "Umbau"
+    assert "reason" not in state.attributes
     assert state.attributes["include_critical"] is False
 
     aioclient_mock.clear_requests()
@@ -361,3 +375,150 @@ async def test_two_instances(
     assert get_state(hass, ACTIVE).state == "2"
     assert get_state(hass, "sensor.vink_ferienhaus_active_alarms").state == "0"
     assert entity_registry.async_get_entity_id("sensor", DOMAIN, "other_active_alarms") is not None
+
+
+async def test_silenced_critical_still_open(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Silence stops notifications, it does not fix a leak."""
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        mock_config_entry,
+        alarme=alarms_payload({**ALARM_WATER, "stumm": True}),
+    )
+    assert get_state(hass, ACTIVE).state == "0"
+    for key in ("alarm", "critical_alarm", "critical_alarm_silenced"):
+        assert get_state(hass, f"binary_sensor.vink_musterhaus_{key}").state == STATE_ON
+    assert get_state(hass, "sensor.vink_musterhaus_silenced_critical_alarms").state == "1"
+
+
+async def test_no_all_clear_without_confirmed_counts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """An unconfirmed empty snapshot must not turn off either problem sensor."""
+    stale = alarms_payload()
+    stale["zahlen"].update(gilt=False, stand_um="2026-12-22T00:15:00Z")
+    await setup_entry(hass, aioclient_mock, mock_config_entry, alarme=stale)
+    for key in (
+        ACTIVE,
+        "binary_sensor.vink_musterhaus_alarm",
+        "binary_sensor.vink_musterhaus_critical_alarm",
+    ):
+        assert get_state(hass, key).state == STATE_UNAVAILABLE
+    assert (
+        get_state(hass, "binary_sensor.vink_musterhaus_alarm_status_confirmed").state == STATE_OFF
+    )
+    assert (
+        get_state(hass, "sensor.vink_musterhaus_last_confirmed_status").state
+        == "2026-12-22T00:15:00+00:00"
+    )
+    assert get_state(hass, SWITCH).state == STATE_OFF
+    aioclient_mock.clear_requests()
+    fresh = alarms_payload()
+    fresh["zahlen"].update(gilt=True, stand_um="2026-12-22T01:00:00Z")
+    mock_standard_endpoints(aioclient_mock, alarme=fresh)
+    await mock_config_entry.runtime_data.coordinator.async_refresh_alarms()
+    assert get_state(hass, ACTIVE).state == "0"
+    assert get_state(hass, "binary_sensor.vink_musterhaus_alarm_status_confirmed").state == STATE_ON
+
+
+async def test_times_and_status(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    alarms = alarms_payload(
+        ALARM_BATTERY,
+        {**ALARM_BACKUP, "beginn": "2026-12-19T00:15:00+02:00"},
+        alarm(12, "Info", "info"),
+    )
+    silences = maintenance_payload("2026-12-22T01:10:00Z", auch_kritisches=True)
+    first = silences["stumm"][0]
+    silences["stumm"].extend(
+        [
+            {**first, "bis": "2026-12-22T01:02:00Z", "wartung": True},
+            {**first, "bis": "2026-12-22T01:03:00Z"},
+            {**first, "bis": "2026-12-22T01:00:00Z"},
+        ]
+    )
+    await setup_entry(
+        hass,
+        aioclient_mock,
+        make_entry(options={"record_details": True}),
+        alarme=alarms,
+        stumm=silences,
+        info=features(ersatzweg=True),
+    )
+    for key, value in {
+        "open_alarms": "3",
+        "information": "1",
+        "warnings": "1",
+        "oldest_open_alarm": "2026-12-18T22:15:00+00:00",
+        "next_silence_ends": "2026-12-22T01:03:00+00:00",
+        "maintenance_until": "2026-12-22T01:10:00+00:00",
+    }.items():
+        assert get_state(hass, "sensor.vink_musterhaus_" + key).state == value, key
+    assert get_state(hass, SWITCH).attributes["reason"] == "Umbau"
+    for key in ("critical_alarms_muted_during_maintenance", "fallback_configured"):
+        assert get_state(hass, "binary_sensor.vink_musterhaus_" + key).state == STATE_ON
+    await advance(hass, freezer, 180)
+    assert (
+        get_state(hass, "sensor.vink_musterhaus_next_silence_ends").state
+        == "2026-12-23T00:00:00+00:00"
+    )
+
+
+async def test_event_history_and_bus_without_consent(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, aioclient_mock, entry)
+    events = async_capture_events(hass, "vink_event")
+    event = {
+        "art": "alarm",
+        "schwere": "critical",
+        "feuernd": 1,
+        "alarm_ids": [31],
+        "name": "Wasser",
+        "titel": "Anna",
+        "text": "Keller",
+        "link": "https://vink.example.net",
+        "extra": "privat",
+    }
+    entry.runtime_data.coordinator._handle_sse_event(VinkSseEvent("mitteilung", event))
+    await hass.async_block_till_done()
+    for payload in (get_state(hass, EVENT).attributes, events[0].data):
+        assert payload["event_type"] == "critical"
+        assert payload["alarm_ids"] == [31]
+        assert not {"name", "titel", "text", "link", "extra"} & payload.keys()
+
+
+async def test_revocation_removes_details_and_maintenance_control(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    entry = make_entry(options={"record_details": True})
+    await setup_entry(hass, aioclient_mock, entry)
+    coordinator = entry.runtime_data.coordinator
+    coordinator._handle_sse_event(
+        VinkSseEvent("mitteilung", {"titel": "Anna", "schwere": "critical"})
+    )
+    assert get_state(hass, EVENT).attributes["titel"] == "Anna"
+    assert get_state(hass, ACTIVE).attributes["alarms"]
+    aioclient_mock.clear_requests()
+    mock_standard_endpoints(
+        aioclient_mock,
+        info={**features(), "freigaben": {"melden": True}},
+        stumm=maintenance_payload("2026-12-22T04:30:00Z"),
+    )
+    await coordinator.async_refresh()
+    assert "titel" not in get_state(hass, EVENT).attributes
+    assert "alarms" not in get_state(hass, ACTIVE).attributes
+    assert get_state(hass, SWITCH).state == STATE_UNAVAILABLE
+    assert (
+        get_state(hass, "sensor.vink_musterhaus_maintenance_until").state
+        == "2026-12-22T04:30:00+00:00"
+    )
+    assert entry.data["permissions"] == {"melden": True}

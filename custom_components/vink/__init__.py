@@ -57,7 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VinkConfigEntry) -> bool
 
     _update_device()
     entry.async_on_unload(coordinator.async_add_listener(_update_device))
-    coordinator.async_follow_maintenance()
+    coordinator.async_follow_expirations()
     async_register_fallback(hass, entry)
     await reporter.async_start()
 

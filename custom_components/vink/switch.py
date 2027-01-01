@@ -34,6 +34,11 @@ class VinkMaintenanceSwitch(VinkEntity, SwitchEntity):
     """Switch that silences everything but critical alarms for a while."""
 
     @property
+    def available(self) -> bool:
+        """The end time stays readable without permission to change it."""
+        return super().available and self.coordinator.allows("wartung")
+
+    @property
     def is_on(self) -> bool:
         """Return whether a maintenance is running."""
         return self.coordinator.maintenance is not None
@@ -45,7 +50,7 @@ class VinkMaintenanceSwitch(VinkEntity, SwitchEntity):
             return None
         return {
             "until": maintenance.until,
-            "reason": maintenance.anlass,
+            **({"reason": maintenance.anlass} if self.coordinator.record_details else {}),
             "include_critical": maintenance.auch_kritisches,
         }
 

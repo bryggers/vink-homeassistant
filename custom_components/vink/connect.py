@@ -15,7 +15,7 @@ import probatio as vol
 from homeassistant.components import webhook
 from homeassistant.components.notify import DOMAIN as NOTIFY_DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID, STATE_UNAVAILABLE
+from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_WEBHOOK_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -46,6 +46,7 @@ from .const import (
     CONF_FALLBACK,
     CONF_HOME_ASSISTANT_URL,
     CONF_NOTIFY_ENTITIES,
+    CONF_PERMISSIONS,
     CONF_PLEJE_ENTRY,
     CONF_PLEJE_REPORTS,
     CONF_REPLACE_FALLBACK,
@@ -54,7 +55,7 @@ from .const import (
 )
 from .fallback import answer_probe
 from .helpers import browser_url, internal_url, normalize_url
-from .models import VinkFeatures
+from .models import VinkInfo
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,8 +71,13 @@ async def async_say_goodbye(hass: HomeAssistant, entry: ConfigEntry, *, forever:
     client = VinkApiClient(
         entry.data[CONF_URL], entry.data[CONF_API_KEY], async_get_clientsession(hass)
     )
-    requests: list[Coroutine[Any, Any, Any]] = [client.async_put_alarms([])]
-    if forever:
+    permissions = entry.data.get(CONF_PERMISSIONS)
+    requests: list[Coroutine[Any, Any, Any]] = []
+    if permissions is None or permissions.get("melden"):
+        requests.append(client.async_put_alarms([]))
+    if forever and (
+        permissions is None or (permissions.get("ersatzweg") and CONF_WEBHOOK_ID in entry.data)
+    ):
         requests.append(client.async_disconnect_app(APP_HOME_ASSISTANT))
     for err in await asyncio.gather(*requests, return_exceptions=True):
         if isinstance(err, VinkApiError):
@@ -106,7 +112,7 @@ class ConnectStep:
         self,
         hass: HomeAssistant,
         client: VinkApiClient,
-        features: VinkFeatures,
+        info: VinkInfo,
         *,
         data: Mapping[str, Any],
         options: Mapping[str, Any],
@@ -117,20 +123,17 @@ class ConnectStep:
         # Set if this Home Assistant is the fallback already
         self._old_webhook_id: str | None = data.get(CONF_WEBHOOK_ID)
         self._webhook_id = self._old_webhook_id or webhook.async_generate_id()
-        # On an empty installation there is no phone to select. Keep an existing
-        # fallback selected even while its notification entities are unavailable.
-        self._fallback_default = self._old_webhook_id is not None or (
-            not features.ersatzweg
-            and any(
-                state.state != STATE_UNAVAILABLE for state in hass.states.async_all(NOTIFY_DOMAIN)
-            )
+        self._allow_fallback = info.allows("ersatzweg")
+        self._fallback_default = self._old_webhook_id is not None
+        self._skip_introduction = self._old_webhook_id is None and (
+            info.freigaben is not None or info.funktionen.ersatzweg
         )
         self._suggested_url = data.get(CONF_HOME_ASSISTANT_URL) or internal_url(hass)
         self._suggested_entities: list[str] = options.get(CONF_NOTIFY_ENTITIES, [])
         self._offer_replace_fallback = False
 
         self._pleje_entries: list[ConfigEntry] = []
-        if not features.pleje:
+        if info.allows("pleje") and not info.funktionen.pleje:
             self._pleje_entries = [
                 entry
                 for entry in sorted(
@@ -147,32 +150,42 @@ class ConnectStep:
         self._offer_replace_pleje = False
 
         # What belongs into the config entry afterwards
-        self.data: dict[str, Any] = {}
+        self.data: dict[str, Any] = {
+            k: data[k]
+            for k in (CONF_HOME_ASSISTANT_URL, CONF_WEBHOOK_ID)
+            if not self._allow_fallback and k in data
+        }
         self.options: dict[str, Any] = {}
         # Why Vink refused something or Pleje does not know it, in the words of Vink
         self.reason = ""
 
     @property
+    def offered(self) -> bool:
+        """Skip the form if this key cannot set up any connections."""
+        return self._allow_fallback or bool(self._pleje_entries)
+
+    @property
     def schema(self) -> vol.Schema:
         """Return the form with everything that can be connected."""
-        fields: dict[vol.Marker, Any] = {
-            vol.Required(CONF_FALLBACK, default=self._fallback_default): BooleanSelector(),
-            vol.Optional(
-                CONF_NOTIFY_ENTITIES,
-                description={"suggested_value": self._suggested_entities},
-            ): EntitySelector(EntitySelectorConfig(domain=NOTIFY_DOMAIN, multiple=True)),
-            vol.Optional(
-                CONF_HOME_ASSISTANT_URL,
-                description={"suggested_value": self._suggested_url},
-            ): URL_SELECTOR,
-        }
+        fields: dict[vol.Marker, Any] = {}
+        if self._allow_fallback:
+            fields.update(
+                {
+                    vol.Required(CONF_FALLBACK, default=self._fallback_default): BooleanSelector(),
+                    vol.Optional(
+                        CONF_NOTIFY_ENTITIES,
+                        description={"suggested_value": self._suggested_entities},
+                    ): EntitySelector(EntitySelectorConfig(domain=NOTIFY_DOMAIN, multiple=True)),
+                    vol.Optional(
+                        CONF_HOME_ASSISTANT_URL,
+                        description={"suggested_value": self._suggested_url},
+                    ): URL_SELECTOR,
+                }
+            )
         if self._offer_replace_fallback:
             fields[vol.Required(CONF_REPLACE_FALLBACK, default=False)] = BooleanSelector()
         if self._pleje_entries:
-            # The Supervisor advertises a private hostname. An external Docker
-            # installation needs Pleje's published port instead.
-            direct = not self._pleje_entries[0].data.get("slug")
-            fields[vol.Required(CONF_CONNECT_PLEJE, default=direct)] = BooleanSelector()
+            fields[vol.Required(CONF_CONNECT_PLEJE, default=False)] = BooleanSelector()
             if len(self._pleje_entries) > 1:
                 fields[vol.Required(CONF_PLEJE_ENTRY, default=self._pleje_entries[0].entry_id)] = (
                     SelectSelector(
@@ -197,14 +210,14 @@ class ConnectStep:
         anymore that would leave the webhook behind without a config entry.
         """
         base_url: str | None = None
-        if user_input[CONF_FALLBACK]:
+        if self._allow_fallback and user_input.get(CONF_FALLBACK):
             if not user_input.get(CONF_NOTIFY_ENTITIES):
                 return {CONF_NOTIFY_ENTITIES: "notify_entities_missing"}
             base_url = normalize_url(user_input.get(CONF_HOME_ASSISTANT_URL, ""))
             if base_url is None:
                 return {CONF_HOME_ASSISTANT_URL: "invalid_url"}
 
-        if user_input.get(CONF_CONNECT_PLEJE, False):
+        if self._pleje_entries and user_input.get(CONF_CONNECT_PLEJE, False):
             try:
                 if not await self._async_connect_pleje(user_input):
                     error = "pleje_one_way" if self.reason else "pleje_one_way_no_reason"
@@ -214,7 +227,12 @@ class ConnectStep:
                 self._offer_replace_pleje |= isinstance(err, VinkConflictError)
                 return {CONF_CONNECT_PLEJE: _error_key(err, "pleje")}
 
+        if not self._allow_fallback:
+            return {}
         if base_url is None:
+            # An optional connection must not unset another installation's fallback.
+            if self._skip_introduction:
+                return {}
             return await self._async_connect_without_fallback()
         try:
             await self._async_connect_with_fallback(

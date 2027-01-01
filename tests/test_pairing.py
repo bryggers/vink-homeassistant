@@ -207,3 +207,23 @@ async def test_manual_retry(
     assert API_KEY not in caplog.text
     assert result["data_schema"] is not None
     assert all(not k.description for k in result["data_schema"].schema if k == CONF_API_KEY)
+
+
+async def test_approval_without_connection_grants(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.post(ENDPOINT, json=START)
+    form = await start(hass)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(ENDPOINT, json={"api_key": API_KEY})
+    aioclient_mock.get(
+        f"{BASE_URL}/api/v1/info", json={**INFO_PAYLOAD, "freigaben": {"melden": True}}
+    )
+    with patch("custom_components.vink.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["permissions"] == {"melden": True}
+    assert [url.path for _, url, _, _ in aioclient_mock.mock_calls] == [
+        "/api/v1/home-assistant",
+        "/api/v1/info",
+    ]
