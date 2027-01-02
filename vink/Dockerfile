@@ -1,9 +1,9 @@
-ARG APP_IMAGE=ghcr.io/bryggers/vink:0.6.9
+ARG APP_IMAGE=ghcr.io/bryggers/vink:0.6.10
 FROM ${APP_IMAGE} AS upstream
 FROM ghcr.io/home-assistant/base:3.24
 
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.6.9
+ARG BUILD_VERSION=0.6.10
 
 RUN apk add --no-cache icu-data-full nodejs-current postgresql18 postgresql18-client su-exec tzdata \
     && addgroup -S appdata && addgroup -g 1001 vink && adduser -D -u 1001 -G vink vink

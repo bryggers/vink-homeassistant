@@ -1,3 +1,11 @@
+## 0.6.10
+
+„Aufheben“ gilt sofort, und „Rückgängig“ holt die Stummschaltung bis zum bisherigen Ende zurück. Das geht am Alarm, an der Regel, unter „Stumm“ und bei abgesagten Wartungen.
+
+- Wartungen, deren Teile zu verschiedenen Zeiten enden, lassen sich ebenfalls aufheben.
+- Hauptknöpfe sind auch im Dunkeln kräftig, beim Warten werden sie grau.
+- Ein Rahmen zeigt, wenn du die Suche mit der Tastatur auswählst.
+
 ## 0.6.9
 
 Neue Home-Assistant-Zugänge sehen Alarmzahlen, Schwere und Systemstatus und können eigene Alarme melden und beheben. Unter **Einstellungen › Schlüssel** legst du weitere Rechte fest. Bisherige Zugänge behalten ihre Rechte.
